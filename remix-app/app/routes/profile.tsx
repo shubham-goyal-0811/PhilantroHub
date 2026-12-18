@@ -274,9 +274,9 @@ function EditForm({ profile, onCancel, onSaved }: {
             });
             onSaved(saved);
         } catch (err) {
-            const msg = (err as Error).message;
-            setError(/duplicate|E11000/i.test(msg)
-                ? "That username or email is already taken by another account."
+            const { message: msg, status } = err as Error & { status?: number };
+            setError(status === 409
+                ? "That username, email or mobile number is already taken by another account."
                 : `We couldn't save your details. ${msg}`);
             setBusy(false);
         }

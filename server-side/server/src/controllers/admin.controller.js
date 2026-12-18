@@ -4,6 +4,8 @@ import { Ticket } from "../models/raise.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
+import { signedDocumentUrl } from "../utils/cloudinary.js";
+import { escapeRegex } from "../utils/escapeRegex.js";
 
 // GET /api/v1/admin/stats — high level counts for the dashboard overview
 const getStats = asyncHandler(async (req, res) => {
@@ -32,7 +34,7 @@ const getStats = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/users?keyword= — list/search every user
 const getAllUsers = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -110,7 +112,7 @@ const deleteUser = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/ngos?keyword= — list every NGO with its owner
 const getAllNgosAdmin = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -122,8 +124,9 @@ const getAllNgosAdmin = asyncHandler(async (req, res) => {
     : {};
 
   const ngos = await Ngo.find(query)
+    .select("-idProof")
     .populate({ path: "createdBy", select: "username email role" })
-    .sort({ createdAt: -1 });
+    .sort({ _id: -1 });
 
   return res
     .status(200)
@@ -148,7 +151,7 @@ const deleteNgo = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/tickets?keyword= — list every fundraising ticket
 const getAllTicketsAdmin = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -201,7 +204,12 @@ const getVerifications = asyncHandler(async (req, res) => {
     { $group: { _id: "$createdBy", count: { $sum: 1 }, names: { $push: "$name" } } },
   ]);
   const byOwner = Object.fromEntries(ngoCounts.map((c) => [String(c._id), c]));
-  const data = accounts.map((a) => ({ ...a, ngos: byOwner[String(a._id)]?.names || [] }));
+  const data = accounts.map((a) => ({
+    ...a,
+    idProof: signedDocumentUrl(a.idProof),
+    ngoDocument: signedDocumentUrl(a.ngoDocument),
+    ngos: byOwner[String(a._id)]?.names || [],
+  }));
 
   return res.status(200).json(new ApiResponse(200, data, "Verifications fetched successfully"));
 });

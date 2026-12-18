@@ -1,6 +1,6 @@
 import { User } from '../models/user.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { uploadOnCloudinary } from '../utils/cloudinary.js';
+import { uploadOnCloudinary, uploadPrivateDocument } from '../utils/cloudinary.js';
 import { asyncHandler } from '../utils/AsyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import jwt from 'jsonwebtoken';
@@ -102,9 +102,9 @@ const registerUser = asyncHandler(async (req,res) =>{
     if(!isNgo && ngoDocLocalPath && fs.existsSync(ngoDocLocalPath)) fs.unlinkSync(ngoDocLocalPath);
 
     
-    const idProof = await uploadOnCloudinary(idProofLocalPath);
+    const idProof = await uploadPrivateDocument(idProofLocalPath);
     const avatar = await uploadOnCloudinary(avatarLocalPath);
-    const ngoDocument = isNgo ? await uploadOnCloudinary(ngoDocLocalPath) : null;
+    const ngoDocument = isNgo ? await uploadPrivateDocument(ngoDocLocalPath) : null;
 
     if(idProofLocalPath && !idProof){
         throw new ApiError(500,"Something went wrong while Uploading the idProof");
@@ -115,7 +115,7 @@ const registerUser = asyncHandler(async (req,res) =>{
 
     const user = await User.create({
         fullName,
-        idProof : idProof?.url,
+        idProof : idProof || undefined,
         avatar : avatar?.url || "",
         email,
         password,
@@ -124,7 +124,7 @@ const registerUser = asyncHandler(async (req,res) =>{
         role,
         ...(isNgo ? {
             darpanId,
-            ngoDocument : ngoDocument.url,
+            ngoDocument,
             verification : { status : "pending" },
         } : {}),
     })
@@ -302,20 +302,20 @@ const changeIdproof = asyncHandler(async (req,res)=>{
     if(!proofLocalPath){
         throw new ApiError(400,"Please upload the new Proof");
     }
-    const proof = await uploadOnCloudinary(proofLocalPath);
-    if(!proof.url){
+    const proof = await uploadPrivateDocument(proofLocalPath);
+    if(!proof){
         throw new ApiError(500,"Something went wrong while updating the proof");
     }
     await User.findByIdAndUpdate(req.user?._id,
         {
             $set:{
-                idProof : proof.url
+                idProof : proof
             }
         },
         {new : true}
     ).select("-password -refreshToken");
 
-    return res.status(200).json(new ApiResponse(200,proof,"IDProof Updated successfully"))
+    return res.status(200).json(new ApiResponse(200,{},"IDProof Updated successfully"))
 })
 
 const changeAvatar = asyncHandler(async(req,res)=>{
@@ -327,7 +327,7 @@ const changeAvatar = asyncHandler(async(req,res)=>{
 
     const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-    if(!avatar.url){
+    if(!avatar?.url){
         throw new ApiError(400,"Error in uploading image on cloudinary");
     }
 

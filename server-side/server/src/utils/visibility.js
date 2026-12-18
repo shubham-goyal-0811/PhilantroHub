@@ -6,5 +6,11 @@ import { User } from "../models/user.model.js";
 export const hiddenOwnerIds = async () =>
   (await User.find({ "verification.status": { $in: ["pending", "rejected"] } }).select("_id")).map((u) => u._id);
 
+export const isHiddenOwner = (owner) =>
+  ["pending", "rejected"].includes(owner?.verification?.status);
+
+// The fields of an NGO that public responses may include (never idProof or donors).
+export const PUBLIC_NGO_FIELDS = "name email description address category contactNo logo";
+
 // The public fields of an NGO's owner that listings may show.
 export const PUBLIC_OWNER_FIELDS = "fullName username darpanId verification.status";

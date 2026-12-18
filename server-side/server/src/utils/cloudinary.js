@@ -32,4 +32,40 @@ const uploadOnCloudinary = async (localFilePath) =>{
 
 }
 
-export {uploadOnCloudinary};
+// ID proofs and registration certificates. They are stored as "authenticated"
+// assets, which have no public URL. The returned reference is what goes in the
+// database; signedDocumentUrl() turns it into a link that expires.
+const PRIVATE_PREFIX = "private:";
+
+const uploadPrivateDocument = async (localFilePath) =>{
+    if(!localFilePath)  return null;
+    try{
+        const { public_id, resource_type, format } = await cloudinary.uploader.upload(localFilePath,{
+            resource_type : "auto",
+            type : "authenticated",
+        });
+        return PRIVATE_PREFIX + JSON.stringify({ public_id, resource_type, format });
+    }
+    catch(error){
+        console.error("Private document upload failed:", error?.message || error);
+        return null;
+    }
+    finally{
+        fs.rmSync(localFilePath,{ force : true });
+    }
+}
+
+const DOCUMENT_LINK_SECONDS = 60 * 60;
+
+// Documents uploaded before private storage are plain URLs and pass through.
+const signedDocumentUrl = (stored) =>{
+    if(!stored?.startsWith(PRIVATE_PREFIX))  return stored;
+    const { public_id, resource_type, format } = JSON.parse(stored.slice(PRIVATE_PREFIX.length));
+    return cloudinary.utils.private_download_url(public_id, format, {
+        resource_type,
+        type : "authenticated",
+        expires_at : Math.floor(Date.now() / 1000) + DOCUMENT_LINK_SECONDS,
+    });
+}
+
+export {uploadOnCloudinary, uploadPrivateDocument, signedDocumentUrl};

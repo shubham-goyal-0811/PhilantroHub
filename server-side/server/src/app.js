@@ -10,7 +10,7 @@ app.use(cors({
 
 app.use(express.json({limit : "16kb"}))//for data coming from express files
 app.use(express.urlencoded({extended:true,limit:"16kb"}));//for data coming from Url
-app.use(express.static("public")) //to store some assets publically
+// public/temp holds uploads (including ID documents) in transit, so it is not served.
 app.use(cookieparser());//used to access cookies of the browser
 
 import userRouter from './routes/user.routes.js';
@@ -24,4 +24,9 @@ app.use("/api/v1/ticket",ticketRouter);
 
 import adminRouter from './routes/admin.routes.js';
 app.use("/api/v1/admin",adminRouter);
+
+import { errorHandler, notFound } from "./middlewares/error.middleware.js";
+app.use(notFound);
+app.use(errorHandler);
+
 export {app};
