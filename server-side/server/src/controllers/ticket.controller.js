@@ -4,6 +4,7 @@ import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
+import { hiddenOwnerIds } from "../utils/visibility.js";
 
 export const postTicket = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user?._id);
@@ -50,6 +51,8 @@ export const getAllTicket = asyncHandler(async (req, res) => {
       },
     ],
   };
+  const hiddenNgos = await Ngo.find({ createdBy: { $in: await hiddenOwnerIds() } }).select("_id");
+  query.ngo = { $nin: hiddenNgos.map((n) => n._id) };
   const donations = await Ticket.find(query)
     .populate({
       path: "ngo",

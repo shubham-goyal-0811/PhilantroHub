@@ -5,6 +5,7 @@ import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import fs from "fs";
 import { User } from "../models/user.model.js";
+import { hiddenOwnerIds, PUBLIC_OWNER_FIELDS } from "../utils/visibility.js";
 
 const registerNgo = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user?._id);
@@ -77,24 +78,23 @@ const registerNgo = asyncHandler(async (req, res) => {
 });
 
 const getAllNgo = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  // Escape the search text so characters like "(" or "+" are matched literally
+  // instead of being read as a (possibly invalid) regular expression.
+  const keyword = String(req.query.keyword || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const query = {
     $or: [
-      { title: { $regex: keyword, $options: "i" } },
-      {
-        description: { $regex: keyword, $options: "i" },
-      },
+      { name: { $regex: keyword, $options: "i" } },
+      { description: { $regex: keyword, $options: "i" } },
     ],
+    // NGOs whose account is awaiting (or failed) verification are not public.
+    createdBy: { $nin: await hiddenOwnerIds() },
   };
 
+  // Only the owner's public fields are exposed; the rest of the user document stays private.
   const ngos = await Ngo.find(query)
-    .populate({ path: "createdBy", model: "User" })
+    .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
     .sort({ createdAt: -1 })
-    .select(" -donors -createdBy -idProof");
-  //populate to be added later
-  if (!ngos) {
-    throw new ApiError(404, "No Ngos found");
-  }
+    .select("-donors -idProof");
   return res
     .status(200)
     .json(new ApiResponse(200, ngos, "NGOs Fetched succesfully"));
@@ -106,10 +106,10 @@ const getNgobyId = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please enter the NGO to be searched");
   }
   const ngo = await Ngo.findById(ngoId)
-    .populate({ path: "createdBy", model: "User" })
-    .sort({ createdAt: -1 })
-    .select(" -donors -createdBy -idProof"); //populate to tbe added later
-  if (!ngo) {
+    .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
+    .select("-donors -idProof");
+  const status = ngo?.createdBy?.verification?.status;
+  if (!ngo || status === "pending" || status === "rejected") {
     throw new ApiError(404, "No Ngo found with the given criteria");
   }
   return res.status(200).json(new ApiResponse(200, ngo, "Ngo found"));

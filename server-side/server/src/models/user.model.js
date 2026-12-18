@@ -30,9 +30,30 @@ const userSchema = new Schema(
             type : String,
             required : false,
         },
+        // Required for NGO accounts only; donors may skip it.
         idProof : {
             type : String,
-            required : true
+            required : function () { return this.role === "NGO"; }
+        },
+        // NGO Darpan unique ID (NITI Aayog's registry), e.g. "DL/2017/0123456".
+        darpanId : {
+            type : String,
+            uppercase : true,
+            trim : true,
+            unique : true,
+            sparse : true,
+        },
+        // NGO registration certificate uploaded at signup.
+        ngoDocument : {
+            type : String,
+        },
+        // Admin review of an NGO account. Accounts created before this field
+        // existed have no status and are treated as legacy (still listed).
+        verification : {
+            status : { type : String, enum : ["pending","verified","rejected"] },
+            note : { type : String, trim : true },
+            reviewedBy : { type : Schema.Types.ObjectId, ref : "User" },
+            reviewedAt : { type : Date },
         },
         role : {
             type : String,

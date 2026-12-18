@@ -7,7 +7,7 @@ import { asyncHandler } from "../utils/AsyncHandler.js";
 
 // GET /api/v1/admin/stats — high level counts for the dashboard overview
 const getStats = asyncHandler(async (req, res) => {
-  const [totalUsers, donors, ngoUsers, admins, totalNgos, totalTickets] =
+  const [totalUsers, donors, ngoUsers, admins, totalNgos, totalTickets, pendingVerifications] =
     await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: "User" }),
@@ -15,12 +15,14 @@ const getStats = asyncHandler(async (req, res) => {
       User.countDocuments({ role: "Admin" }),
       Ngo.countDocuments(),
       Ticket.countDocuments(),
+      User.countDocuments({ role: "NGO", "verification.status": "pending" }),
     ]);
 
   const stats = {
     users: { total: totalUsers, donors, ngo: ngoUsers, admins },
     ngos: totalNgos,
     tickets: totalTickets,
+    pendingVerifications,
   };
 
   return res
@@ -182,7 +184,56 @@ const deleteTicket = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, { _id: id }, "Ticket deleted successfully"));
 });
 
+// GET /api/v1/admin/verifications?status=pending|verified|rejected
+// NGO accounts with their Darpan ID and documents, for review.
+const getVerifications = asyncHandler(async (req, res) => {
+  const status = ["pending", "verified", "rejected"].includes(req.query.status)
+    ? req.query.status
+    : "pending";
+  const accounts = await User.find({ role: "NGO", "verification.status": status })
+    .select("fullName username email mobileNo darpanId idProof ngoDocument verification createdAt")
+    .populate({ path: "verification.reviewedBy", select: "username" })
+    .sort({ createdAt: status === "pending" ? 1 : -1 }) // oldest request first
+    .lean();
+
+  const ngoCounts = await Ngo.aggregate([
+    { $match: { createdBy: { $in: accounts.map((a) => a._id) } } },
+    { $group: { _id: "$createdBy", count: { $sum: 1 }, names: { $push: "$name" } } },
+  ]);
+  const byOwner = Object.fromEntries(ngoCounts.map((c) => [String(c._id), c]));
+  const data = accounts.map((a) => ({ ...a, ngos: byOwner[String(a._id)]?.names || [] }));
+
+  return res.status(200).json(new ApiResponse(200, data, "Verifications fetched successfully"));
+});
+
+// PATCH /api/v1/admin/users/:id/verification  { status: "verified" | "rejected", note }
+const setVerification = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  const note = String(req.body.note || "").trim().slice(0, 500);
+  if (!["verified", "rejected"].includes(status)) {
+    throw new ApiError(400, "Status must be 'verified' or 'rejected'");
+  }
+  if (status === "rejected" && !note) {
+    throw new ApiError(400, "Say why the account was rejected, so the NGO can fix it");
+  }
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, role: "NGO" },
+    {
+      $set: {
+        verification: { status, note, reviewedBy: req.user._id, reviewedAt: new Date() },
+      },
+    },
+    { new: true }
+  ).select("fullName username darpanId verification");
+  if (!user) {
+    throw new ApiError(404, "NGO account not found");
+  }
+  return res.status(200).json(new ApiResponse(200, user, `Account ${status}`));
+});
+
 export {
+  getVerifications,
+  setVerification,
   getStats,
   getAllUsers,
   updateUserRole,

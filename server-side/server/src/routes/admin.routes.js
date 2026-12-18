@@ -9,6 +9,8 @@ import {
   deleteNgo,
   getAllTicketsAdmin,
   deleteTicket,
+  getVerifications,
+  setVerification,
 } from "../controllers/admin.controller.js";
 
 const router = Router();
@@ -21,6 +23,9 @@ router.route("/stats").get(getStats);
 router.route("/users").get(getAllUsers);
 router.route("/users/:id/role").patch(updateUserRole);
 router.route("/users/:id").delete(deleteUser);
+
+router.route("/verifications").get(getVerifications);
+router.route("/users/:id/verification").patch(setVerification);
 
 router.route("/ngos").get(getAllNgosAdmin);
 router.route("/ngos/:id").delete(deleteNgo);

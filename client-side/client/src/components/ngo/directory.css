@@ -1,0 +1,257 @@
+/* NGO directory: same tokens as the landing page (.ph in landing.css). */
+
+.ph-dir {
+  min-height: 100svh;
+}
+
+/* head: title left, search right */
+.ph-dir-head {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: end;
+  padding: clamp(48px, 7vw, 112px) var(--m) 48px;
+}
+.ph-dir-intro { grid-column: 1 / span 7; }
+.ph-dir-title {
+  margin: 0 0 24px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-head);
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.ph-dir-lead {
+  margin: 0;
+  max-width: 40ch;
+  font-size: var(--step-lead);
+  line-height: 1.45;
+}
+.ph-dir-search {
+  grid-column: 9 / -1;
+  display: grid;
+  gap: 8px;
+}
+.ph-dir-search label { font-weight: 500; }
+.ph-dir-search input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--paper);
+  color: var(--bg);
+  border: 2px solid transparent;
+  border-radius: 0;
+  font: inherit;
+  transition: border-color var(--t-hover);
+}
+.ph-dir-search input::placeholder { color: #5b7a76; }
+.ph-dir-search input:hover { border-color: var(--muted); }
+.ph-dir-search input:focus-visible { outline: none; border-color: var(--accent); }
+.ph-dir-count {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* cause filter */
+.ph-dir-causes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 var(--m) 56px;
+}
+.ph-dir-causes button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--t-hover), transform var(--t-hover) var(--ease-out);
+}
+.ph-dir-causes button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ph-dir-causes button:hover { background: var(--deep); transform: translateY(-2px); }
+.ph-dir-causes button:active { transform: translateY(1px); }
+.ph-dir-causes button.is-empty { color: var(--muted); }
+.ph-dir-causes button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ph-dir-causes button[aria-pressed="true"] span { color: var(--accent-ink); }
+
+/* results */
+.ph-dir-results { padding-bottom: 0; }
+.ph-dir-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ph-dir-row {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: start;
+  padding: 40px var(--m);
+  background: var(--deep);
+}
+.ph-dir-row:nth-child(even) { background: var(--bg); }
+
+.ph-dir-logo {
+  grid-column: 1 / span 2;
+  margin: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface);
+}
+.ph-dir-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--ease-out);
+}
+.ph-dir-row:hover .ph-dir-logo img { transform: scale(1.05); }
+.ph-dir-logo span::before { content: attr(data-initials); }
+.ph-dir-logo span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 1rem + 3vw, 4.5rem);
+  color: var(--muted);
+}
+
+.ph-dir-main { grid-column: 3 / span 6; }
+.ph-dir-name {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-sub);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.ph-dir-name a {
+  text-decoration: none;
+  transition: color var(--t-hover);
+}
+.ph-dir-name a:hover { color: var(--accent); }
+.ph-dir-meta {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.ph-dir-desc {
+  margin: 0;
+  max-width: 56ch;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ph-dir-ask {
+  grid-column: 10 / -1;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.ph-dir-total {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--step-sub);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ph-dir-asknote,
+.ph-dir-none {
+  margin: 0;
+  color: var(--muted);
+}
+.ph-dir-ask .ph-link { margin-top: 14px; }
+
+.ph-dir-state {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  margin: 0;
+  padding: 56px var(--m);
+  background: var(--deep);
+  font-size: var(--step-lead);
+}
+.ph-dir-state p { margin: 0; }
+
+/* footer close */
+.ph-dir-foot {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: end;
+  padding: clamp(64px, 8vw, 120px) var(--m);
+  background: var(--paper);
+  color: var(--bg);
+}
+.ph-dir-foot-title {
+  grid-column: 1 / span 7;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-head);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.ph-dir-foot > div {
+  grid-column: 9 / -1;
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+}
+.ph-dir-foot p { margin: 0; font-size: var(--step-lead); line-height: 1.45; }
+
+/* motion */
+@media (prefers-reduced-motion: no-preference) {
+  .ph-dir-intro > *,
+  .ph-dir-search,
+  .ph-dir-causes {
+    animation: ph-rise 800ms var(--ease-out) both;
+  }
+  .ph-dir-intro > *:nth-child(2) { animation-delay: 80ms; }
+  .ph-dir-search { animation-delay: 160ms; }
+  .ph-dir-causes { animation-delay: 240ms; }
+  .ph-dir-row {
+    animation: ph-rise 700ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+}
+
+/* tablet */
+@media (max-width: 900px) {
+  .ph-dir-intro,
+  .ph-dir-search { grid-column: 1 / -1; }
+  .ph-dir-search { margin-top: 40px; }
+  .ph-dir-logo { grid-column: 1 / span 3; }
+  .ph-dir-main { grid-column: 4 / -1; }
+  .ph-dir-ask { grid-column: 4 / -1; margin-top: 24px; }
+  .ph-dir-foot-title,
+  .ph-dir-foot > div { grid-column: 1 / -1; }
+  .ph-dir-foot > div { margin-top: 32px; }
+}
+
+/* phone */
+@media (max-width: 600px) {
+  .ph-dir-causes { gap: 6px; padding-bottom: 40px; }
+  .ph-dir-causes button { min-height: 40px; padding: 8px 12px; }
+  .ph-dir-row { padding: 32px 16px; row-gap: 20px; }
+  .ph-dir-logo { grid-column: 1 / span 4; }
+  .ph-dir-main { grid-column: 1 / -1; }
+  .ph-dir-ask { grid-column: 1 / -1; margin-top: 0; }
+}
