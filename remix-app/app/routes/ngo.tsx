@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import SiteNav from "~/components/SiteNav";
 import { CAUSES, causeLabel, formatAmount, amountValue } from "~/lib/causes";
 import { ngoIdOf, ownerOf, type Ngo, type Ticket } from "~/lib/types";
+import ListNgoLink from "~/components/ListNgoLink";
 import "~/styles/landing.css";
 import "~/styles/directory.css";
 
@@ -89,7 +90,7 @@ export default function Part1() {
         body = (
             <div className="ph-dir-state">
                 <p>No NGO has listed itself yet.</p>
-                <Link to="/login/signup" className="ph-btn">List the first one</Link>
+                <ListNgoLink className="ph-btn" />
             </div>
         );
     } else if (shown.length === 0) {
@@ -170,7 +171,7 @@ export default function Part1() {
                 <h2 className="ph-dir-foot-title">Run an NGO? List it here</h2>
                 <div>
                     <p>Register with your identity proof, choose your cause, and post your first fundraising ticket.</p>
-                    <Link to="/login/signup" className="ph-btn ph-btn-dark">List your NGO</Link>
+                    <ListNgoLink className="ph-btn ph-btn-dark" />
                 </div>
             </footer>
         </div>

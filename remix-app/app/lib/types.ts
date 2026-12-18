@@ -13,11 +13,9 @@ export interface UserRef {
 export interface Ngo {
     _id: string;
     name: string;
-    email?: string;
     description?: string;
     address?: string;
     category?: string;
-    contactNo?: string;
     logo?: string;
     createdBy?: UserRef | string;
 }
@@ -31,6 +29,13 @@ export interface Ticket {
     createdAt?: string;
 }
 
+/** An NGO as its owner sees it: includes contact details and its tickets. */
+export interface OwnNgo extends Ngo {
+    email: string;
+    contactNo: string;
+    raise: Ticket[];
+}
+
 export interface Profile {
     _id: string;
     username: string;
@@ -42,6 +47,7 @@ export interface Profile {
     donation?: string[];
     createdAt?: string;
     darpanId?: string;
+    ngoDocument?: string;
     verification?: { status?: VerificationStatus; note?: string; reviewedAt?: string };
 }
 

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "~/lib/auth";
 import { CAUSES } from "~/lib/causes";
 import type { Ngo } from "~/lib/types";
+import ListNgoLink from "~/components/ListNgoLink";
 import "~/styles/landing.css";
 
 
@@ -34,7 +35,7 @@ const STEPS = [
         verb: "Find",
         img: IMG.school,
         alt: "Children playing football in front of a school in Dharamkot, Himachal Pradesh",
-        text: "Browse the directory by cause or search by name. Every listing carries the NGO's address, contact and what it does.",
+        text: "Browse the directory by cause or search by name. Every listing carries the NGO's address, cause and what it does.",
     },
     {
         verb: "Check",
@@ -46,7 +47,7 @@ const STEPS = [
         verb: "Give",
         img: IMG.langar,
         alt: "Volunteers preparing vegetables for the langar at the Golden Temple, Amritsar",
-        text: "Get in touch with the NGO and back the ticket you believe in. Then come back and find the next one.",
+        text: "Offer to help with the ticket you believe in, and we'll connect you with the NGO. Then come back and find the next one.",
     },
 ];
 
@@ -142,7 +143,7 @@ function Hero() {
                 </p>
                 <div className="ph-hero-actions">
                     <Link to="/ngo" className="ph-btn">Browse NGOs</Link>
-                    <Link to="/login/signup" className="ph-link">List your NGO</Link>
+                    <ListNgoLink className="ph-link" />
                 </div>
             </div>
         </section>
@@ -291,7 +292,7 @@ function Choice() {
                 <div className="ph-choice-row">
                     <Link to="/ngo" className="ph-btn">Find an NGO</Link>
                     <span className="ph-or">or</span>
-                    <Link to="/login/signup" className="ph-btn ph-btn-alt">List your NGO</Link>
+                    <ListNgoLink className="ph-btn ph-btn-alt" />
                 </div>
                 <p className="ph-choice-note">Both start with a free account and take a couple of minutes.</p>
             </div>

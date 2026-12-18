@@ -5,7 +5,7 @@ import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { User } from "../models/user.model.js";
-import { hiddenOwnerIds, isHiddenOwner, PUBLIC_OWNER_FIELDS } from "../utils/visibility.js";
+import { hiddenOwnerIds, isHiddenOwner, PUBLIC_NGO_FIELDS, PUBLIC_OWNER_FIELDS } from "../utils/visibility.js";
 
 // Indian mobile numbers start with 6, 7, 8 or 9.
 const MOBILE = /^[6-9]\d{9}$/;
@@ -44,11 +44,12 @@ const registerNgo = asyncHandler(async (req, res) => {
     logoPath = req.files.logo[0].path;
   }
 
-  if (!idProofPath) {
+  // The certificate given at signup is the NGO's proof unless a new one is sent.
+  if (!idProofPath && !user.ngoDocument) {
     throw new ApiError(400, "NGO Proof is required");
   }
 
-  const idProof = await uploadPrivateDocument(idProofPath);
+  const idProof = idProofPath ? await uploadPrivateDocument(idProofPath) : user.ngoDocument;
   const logo = await uploadOnCloudinary(logoPath);
 
   if (!idProof) {
@@ -94,7 +95,7 @@ const getAllNgo = asyncHandler(async (req, res) => {
   const ngos = await Ngo.find(query)
     .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
     .sort({ _id: -1 }) // newest first; NGOs have no createdAt, but ids are time-ordered
-    .select("-donors -idProof");
+    .select(PUBLIC_NGO_FIELDS);
   return res
     .status(200)
     .json(new ApiResponse(200, ngos, "NGOs Fetched succesfully"));
@@ -107,7 +108,7 @@ const getNgobyId = asyncHandler(async (req, res) => {
   }
   const ngo = await Ngo.findById(ngoId)
     .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
-    .select("-donors -idProof");
+    .select(PUBLIC_NGO_FIELDS);
   if (!ngo || isHiddenOwner(ngo.createdBy)) {
     throw new ApiError(404, "No Ngo found with the given criteria");
   }
@@ -119,7 +120,9 @@ const getNgobyAdmin = asyncHandler(async (req, res) => {
   if (user.role !== "NGO") {
     throw new ApiError(401, "Unauthorized request");
   }
-  const ngos = await Ngo.find({ createdBy: user._id }).select("-idProof");
+  const ngos = await Ngo.find({ createdBy: user._id })
+    .select("-idProof -donors")
+    .populate({ path: "raise", select: "amount cause createdAt", options: { sort: { createdAt: -1 } } });
   if (!ngos) {
     throw new ApiError(404, "No NGO found listed by you");
   }

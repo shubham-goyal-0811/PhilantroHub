@@ -8,7 +8,6 @@ export async function loader() {
       db: "connected",
     });
   } catch (err) {
-    // This page is public, so details go to the server log only.
     console.error("Health check failed:", err);
     return Response.json(
       {

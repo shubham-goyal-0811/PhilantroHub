@@ -9,14 +9,25 @@ import "~/styles/detail.css";
 const fmtDate = (d?: string) =>
     d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
 
-function mailto(ngo: Ngo, ticket?: Ticket) {
+// Offers of help go to the PhilantroHub team first, who then connect the donor with the NGO.
+function offerMailto(teamEmail: string, ngo: Ngo, ticket?: Ticket) {
     const subject = ticket
-        ? `About your ticket: ${ticket.cause}`
-        : `Supporting ${ngo.name}`;
-    const body = ticket
-        ? `Hello ${ngo.name},\n\nI found your fundraising ticket "${ticket.cause}" (${formatAmount(ticket.amount)}) on PhilantroHub and would like to help. How can I contribute?\n\nThank you,\n`
-        : `Hello ${ngo.name},\n\nI found you on PhilantroHub and would like to support your work. How can I help?\n\nThank you,\n`;
-    return `mailto:${ngo.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        ? `Offer to help ${ngo.name}: ${ticket.cause}`
+        : `Offer to help ${ngo.name}`;
+    const body = [
+        "Hello PhilantroHub,",
+        "",
+        ticket
+            ? `I would like to help ${ngo.name} with their fundraising ticket "${ticket.cause}" (${formatAmount(ticket.amount)}).`
+            : `I would like to support ${ngo.name}.`,
+        "",
+        "How I'd like to help (amount, goods or time): ",
+        "My name: ",
+        "My phone number: ",
+        "",
+        ticket ? `Ticket reference: ${ticket._id}` : `NGO reference: ${ngo._id}`,
+    ].join("\r\n");
+    return `mailto:${teamEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 export function meta({ params }: { params: { name?: string } }) {
@@ -31,6 +42,19 @@ export default function ViewMore() {
     const [ngo, setNgo] = useState<Ngo | null>(location.state?.ngo || null);
     const [missing, setMissing] = useState(false);
     const [tickets, setTickets] = useState<Ticket[] | null>(null);
+    // Null until loaded, or if no admin account exists yet; the offer buttons stay hidden.
+    const [teamEmail, setTeamEmail] = useState<string | null>(null);
+
+    useEffect(() => {
+        let alive = true;
+        fetch("/api/v1/users/team-contact")
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((d) => alive && setTeamEmail(d?.data?.email || null))
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, []);
 
     useEffect(() => {
         if (ngo) return;
@@ -110,8 +134,13 @@ export default function ViewMore() {
                             </p>
                         )}
                         {ngo.description ? <p className="ph-ngo-lead">{ngo.description}</p> : null}
-                        {ngo.email ? (
-                            <a className="ph-btn" href={mailto(ngo)}>Email {ngo.name}</a>
+                        {teamEmail ? (
+                            <>
+                                <a className="ph-btn" href={offerMailto(teamEmail, ngo)}>Offer to help</a>
+                                <p className="ph-ngo-offer-note">
+                                    Your offer comes to PhilantroHub first. We'll then connect you with {ngo.name}.
+                                </p>
+                            </>
                         ) : null}
                     </div>
                     <figure className="ph-ngo-logo">
@@ -138,7 +167,7 @@ export default function ViewMore() {
                     ) : tickets.length === 0 ? (
                         <p className="ph-ngo-empty">
                             No open fundraising tickets right now.
-                            {ngo.email ? <> <a href={mailto(ngo)}>Write to them</a> to ask how you can help.</> : null}
+                            {teamEmail ? <> <a href={offerMailto(teamEmail, ngo)}>Write to us</a> if you'd still like to help.</> : null}
                         </p>
                     ) : (
                         <ul className="ph-ngo-list">
@@ -152,8 +181,8 @@ export default function ViewMore() {
                                             {t.donor?.length ? ` · ${t.donor.length} backer${t.donor.length === 1 ? "" : "s"}` : ""}
                                         </p>
                                     </div>
-                                    {ngo.email ? (
-                                        <a className="ph-btn ph-btn-alt" href={mailto(ngo, t)}>Offer to help</a>
+                                    {teamEmail ? (
+                                        <a className="ph-btn ph-btn-alt" href={offerMailto(teamEmail, ngo, t)}>Offer to help</a>
                                     ) : null}
                                 </li>
                             ))}
@@ -162,14 +191,8 @@ export default function ViewMore() {
                 </section>
 
                 <section className="ph-ngo-contact" aria-labelledby="ph-ngo-contact-title">
-                    <h2 id="ph-ngo-contact-title" className="ph-ngo-h2">Get in touch</h2>
+                    <h2 id="ph-ngo-contact-title" className="ph-ngo-h2">About this NGO</h2>
                     <dl className="ph-ngo-facts">
-                        {ngo.email ? (
-                            <div><dt>Email</dt><dd><a href={mailto(ngo)}>{ngo.email}</a></dd></div>
-                        ) : null}
-                        {ngo.contactNo ? (
-                            <div><dt>Phone</dt><dd><a href={`tel:${String(ngo.contactNo).replace(/\s/g, "")}`}>{ngo.contactNo}</a></dd></div>
-                        ) : null}
                         {ngo.address ? (
                             <div><dt>Address</dt><dd>{ngo.address}</dd></div>
                         ) : null}

@@ -150,6 +150,10 @@ const loginUser = asyncHandler(async (req,res)=>{
     if(!username && !email && !mobileNo){
         throw new ApiError(400,"Kindly Fill Atleast one of the given fields");
     }
+    // Objects here would be read as MongoDB operators, e.g. {"$ne": null}.
+    if([username,email,mobileNo].some((v) => v !== undefined && typeof v !== "string") || typeof password !== "string"){
+        throw new ApiError(400,"Invalid login details");
+    }
     
     const user = await User.findOne({
         $or: [{username},{email},{mobileNo}]
@@ -187,6 +191,12 @@ const loginUser = asyncHandler(async (req,res)=>{
         "User Logged In Successfully"
     )
     )
+})
+
+// GET /api/v1/users/team-contact: where donors send offers of help (the first admin's email).
+const getTeamContact = asyncHandler(async (_req,res)=>{
+    const admin = await User.findOne({ role : "Admin" }).sort({ _id : 1 }).select("email");
+    return res.status(200).json(new ApiResponse(200,{ email : admin?.email || null },"Team contact"));
 })
 
 const logoutUser = asyncHandler(async (req,res)=>{
@@ -344,6 +354,7 @@ const changeAvatar = asyncHandler(async(req,res)=>{
 })
 
 export {
+    getTeamContact,
     registerUser,
     loginUser,
     logoutUser,

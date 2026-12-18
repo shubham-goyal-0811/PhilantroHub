@@ -1,0 +1,73 @@
+/* NGO listing editor: builds on auth.css, signup.css and profile.css. */
+
+.ph-ls-head { padding: clamp(40px, 6vw, 96px) var(--m) clamp(48px, 6vw, 88px); }
+.ph-ls-crumb { margin: 0 0 16px; }
+.ph-ls-head .ph-me-notice { margin: 0 0 24px; }
+
+.ph-ls-form { display: grid; gap: 20px; }
+.ph-ls-form .ph-me-formactions { margin-top: 12px; }
+.ph-ls-msg { margin: 0; }
+
+.ph-ls .ph-auth-row select,
+.ph-ls .ph-auth-row textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--paper);
+  color: var(--bg);
+  border: 2px solid transparent;
+  border-radius: 0;
+  font: inherit;
+  transition: border-color var(--t-hover);
+}
+.ph-ls .ph-auth-row textarea { padding: 14px 16px; resize: vertical; }
+.ph-ls .ph-auth-row :is(select, textarea):hover { border-color: var(--muted); }
+.ph-ls .ph-auth-row :is(select, textarea):focus-visible { outline: none; border-color: var(--accent); }
+.ph-ls .ph-auth-row :is(select, textarea)[aria-invalid="true"] { border-color: #ff8a73; }
+.ph-ls .ph-auth-row input:disabled {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--surface);
+  cursor: not-allowed;
+}
+
+.ph-ls-none { margin: 0; max-width: 52ch; font-size: var(--step-lead); }
+.ph-ls-tickets {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ph-ls-tickets li { padding: 20px 28px; background: var(--surface); }
+.ph-ls-ticket {
+  display: grid;
+  grid-template-columns: 3fr 8fr auto;
+  align-items: center;
+  gap: 8px 24px;
+}
+.ph-ls-amount {
+  font-family: var(--display);
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 3rem);
+  line-height: 1;
+}
+.ph-ls-cause { font-size: var(--step-lead); overflow-wrap: anywhere; }
+.ph-ls .ph-ls-new { margin: 48px 0 24px; }
+.ph-ls-ticketform {
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  align-items: end;
+  gap: 20px 16px;
+}
+.ph-ls-ticketform .ph-btn { border: 0; cursor: pointer; }
+.ph-ls-ticketform .ph-auth-error { grid-column: 1 / -1; }
+.ph-ls-ticketactions { display: flex; gap: 8px; }
+
+@media (max-width: 760px) {
+  .ph-ls-ticketform { grid-template-columns: 1fr; }
+  .ph-ls-ticketactions .ph-btn { flex: 1; }
+  .ph-ls-ticket { grid-template-columns: 1fr auto; }
+  .ph-ls-amount { grid-column: 1 / -1; }
+  .ph-ls-tickets li { padding: 20px; }
+}

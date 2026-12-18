@@ -10,7 +10,8 @@ export const isHiddenOwner = (owner) =>
   ["pending", "rejected"].includes(owner?.verification?.status);
 
 // The fields of an NGO that public responses may include (never idProof or donors).
-export const PUBLIC_NGO_FIELDS = "name email description address category contactNo logo";
+// email and contactNo are left out because donors go through the PhilantroHub team first.
+export const PUBLIC_NGO_FIELDS = "name description address category logo createdBy";
 
 // The public fields of an NGO's owner that listings may show.
 export const PUBLIC_OWNER_FIELDS = "fullName username darpanId verification.status";

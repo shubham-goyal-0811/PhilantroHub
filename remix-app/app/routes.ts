@@ -7,6 +7,8 @@ export default [
   route("ngo", "routes/ngo.tsx"),
   route("view-more/:name", "routes/view-more.tsx"),
   route("users/profile", "routes/profile.tsx"),
+  route("users/listing/:id?", "routes/listing.tsx"),
   route("admin", "routes/admin.tsx"),
+  route("api/*", "routes/api-proxy.ts"),
   route("health", "routes/health.tsx"),
 ] satisfies RouteConfig;

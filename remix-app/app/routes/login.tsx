@@ -54,6 +54,7 @@ export default function Login() {
                 const status = err.response?.status;
                 if (status === 404) setError('No account matches that username, email or mobile number.');
                 else if (status === 401) setError('That password is not right. Try again.');
+                else if (status === 429) setError('Too many failed attempts. Try again in 15 minutes.');
                 else setError('We could not log you in just now. Check your connection and try again.');
                 setBusy(false);
             });

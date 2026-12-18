@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import SiteNav from "~/components/SiteNav";
+import { api } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { causeLabel } from "~/lib/causes";
 import type { Ngo, Profile } from "~/lib/types";
@@ -16,17 +17,6 @@ type Mode = "view" | "edit" | "password";
 type Notice = { kind: "ok" | "error"; text: string } | null;
 
 const ROLE_LABEL: Record<string, string> = { User: "Donor", NGO: "NGO account", Admin: "Administrator" };
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`/api/v1${path}`, { credentials: "include", ...init });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data?.success === false) {
-        const err = new Error(data?.message || `Request failed (${res.status})`) as Error & { status?: number };
-        err.status = res.status;
-        throw err;
-    }
-    return data?.data as T;
-}
 
 export default function ProfilePage() {
     const { ready, login, logout } = useAuth();
@@ -376,21 +366,26 @@ function MyNgos() {
             ) : failed ? (
                 <p className="ph-me-empty">We couldn't load your listings just now.</p>
             ) : ngos.length === 0 ? (
-                <p className="ph-me-empty">You haven't listed an NGO yet. Once it's registered it will appear here with a link to its public page.</p>
+                <p className="ph-me-empty">Your NGO isn't in the directory yet. Add its details, then post what you're raising money for.</p>
             ) : (
                 <ul className="ph-me-ngolist">
                     {ngos.map((n) => (
                         <li key={n._id}>
-                            <Link to={`/view-more/${encodeURIComponent(n.name)}`} state={{ ngo: n }}>
+                            <Link to={`/users/listing/${n._id}`}>
                                 <span className="ph-me-ngoname">{n.name}</span>
                                 <span className="ph-me-ngometa">
                                     {causeLabel(n.category)}{n.address ? ` · ${n.address}` : ""}
                                 </span>
-                                <span className="ph-me-ngogo">See the public page</span>
+                                <span className="ph-me-ngogo">Edit and post tickets</span>
                             </Link>
                         </li>
                     ))}
                 </ul>
+            )}
+            {ngos !== null && !failed && (
+                <Link to="/users/listing" className="ph-btn ph-me-addngo">
+                    {ngos.length ? "List another NGO" : "List your NGO"}
+                </Link>
             )}
         </section>
     );
@@ -406,7 +401,7 @@ function NextStep({ role }: { role: string }) {
                 <p>
                     {role === "Admin"
                         ? "Review users, NGOs and fundraising tickets, and take down anything that doesn't hold up."
-                        : "Browse by cause, read what each NGO is raising money for, and write to the ones you believe in."}
+                        : "Browse by cause, read what each NGO is raising money for, and offer to help the ones you believe in."}
                 </p>
                 <Link to={role === "Admin" ? "/admin" : "/ngo"} className="ph-btn ph-btn-dark">
                     {role === "Admin" ? "Open the dashboard" : "Browse NGOs"}
