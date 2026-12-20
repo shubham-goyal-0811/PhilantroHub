@@ -8,6 +8,7 @@ import type { Ngo, Profile } from "~/lib/types";
 import "~/styles/landing.css";
 import "~/styles/auth.css";
 import "~/styles/profile.css";
+import TeamLink from "~/components/TeamLink";
 import { NOINDEX } from "~/lib/seo";
 
 export function meta() {
@@ -166,9 +167,13 @@ function VerificationStatus({ profile }: { profile: Profile }) {
                 {status === "pending" &&
                     `An admin will match your Darpan ID${profile.darpanId ? ` (${profile.darpanId})` : ""} with the NGO Darpan registry and look over your documents. Your NGO stays out of the public directory until then.`}
                 {status === "verified" && `Your NGO is listed publicly${when ? ` · checked ${when}` : ""}.`}
-                {status === "rejected" && (profile.verification?.note
-                    ? `${profile.verification.note} Write to the PhilantroHub team once it's fixed and we'll check again.`
-                    : "Write to the PhilantroHub team to find out what needs fixing.")}
+                {status === "rejected" && (
+                    <>
+                        {profile.verification?.note ? `${profile.verification.note} Once it's fixed, ` : "To find out what needs fixing, "}
+                        <TeamLink subject={`Verification for ${profile.username}`} />
+                        {profile.verification?.note ? " and we'll check again." : "."}
+                    </>
+                )}
             </p>
         </div>
     );

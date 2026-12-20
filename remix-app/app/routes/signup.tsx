@@ -99,7 +99,7 @@ export default function Signup() {
         const found = validate(form, role);
         setErrors(found);
         if (Object.keys(found).length) {
-            setFormError("Some details need another look. They're marked below.");
+            setFormError("Some details need another look. They're marked above.");
             // move focus to the first field with a problem
             const first = Object.keys(found)[0];
             requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`#su-${first}`)?.focus());

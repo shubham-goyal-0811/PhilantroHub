@@ -179,7 +179,7 @@ export default function Part1({ loaderData }: Route.ComponentProps) {
             <footer className="ph-dir-foot">
                 <h2 className="ph-dir-foot-title">Run an NGO? List it here</h2>
                 <div>
-                    <p>Register with your identity proof, choose your cause, and post your first fundraising ticket.</p>
+                    <p>Register with your NGO Darpan ID and documents, choose your cause, and post your first fundraising ticket.</p>
                     <ListNgoLink className="ph-btn ph-btn-dark" />
                 </div>
             </footer>

@@ -20,7 +20,7 @@ function toCredentials(id: string) {
 export function meta({ matches }: Route.MetaArgs) {
     return pageMeta({
         title: "Log in · PhilantroHub",
-        description: "Log in to PhilantroHub to follow the NGOs you back, or to manage your NGO's listing and fundraising tickets.",
+        description: "Log in to PhilantroHub to manage your account, or to post a fundraising ticket for your NGO.",
         path: "/login",
         origin: matches[0].loaderData?.origin,
     });
@@ -88,7 +88,7 @@ export default function Login() {
                 <main className="ph-auth-main">
                     <h1 className="ph-auth-title">Welcome back</h1>
                     <p className="ph-auth-lead">
-                        Log in to follow the NGOs you back, or to post a fundraising ticket for your own.
+                        Log in to manage your account, or to post a fundraising ticket for your NGO.
                     </p>
 
                     {justRegistered && !error && (

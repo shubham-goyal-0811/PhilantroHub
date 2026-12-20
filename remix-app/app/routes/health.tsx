@@ -25,8 +25,8 @@ export async function loader() {
 
 export default function Health({ loaderData }: Route.ComponentProps) {
   return (
-    <main style={{ fontFamily: "monospace", padding: "2rem" }}>
-      <h1>Health</h1>
+    <main className="ph ph-error">
+      <h1 className="ph-h2">Health</h1>
       <pre>{JSON.stringify(loaderData, null, 2)}</pre>
     </main>
   );

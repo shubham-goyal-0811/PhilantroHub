@@ -67,15 +67,18 @@ const updateUserRole = asyncHandler(async (req, res) => {
     throw new ApiError(400, "You cannot change your own role");
   }
 
-  const user = await User.findByIdAndUpdate(
-    id,
-    { $set: { role } },
-    { new: true }
-  ).select("-password -refreshToken");
-
-  if (!user) {
+  const current = await User.findById(id).select("role verification.status");
+  if (!current) {
     throw new ApiError(404, "User not found");
   }
+
+  const changes = { role };
+  if (role === "NGO" && current.role !== "NGO" && !current.verification?.status) {
+    changes["verification.status"] = "pending";
+  }
+
+  const user = await User.findByIdAndUpdate(id, { $set: changes }, { new: true })
+    .select("-password -refreshToken");
 
   return res
     .status(200)

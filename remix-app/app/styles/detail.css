@@ -267,6 +267,7 @@
 }
 .ph-ngo-darpan {
   display: block;
-  margin-top: 4px;
+  width: fit-content;
+  padding: 6px 0;
   font-size: var(--step-small);
 }

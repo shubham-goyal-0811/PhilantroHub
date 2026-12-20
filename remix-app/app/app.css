@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-/* Pages not yet restyled (signup, admin) still use Tailwind utilities.
-   Restyled pages use the .ph tokens in styles/landing.css. */
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }

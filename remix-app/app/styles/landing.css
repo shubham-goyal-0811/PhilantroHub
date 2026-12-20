@@ -43,6 +43,10 @@
 .ph a {
   color: inherit;
 }
+:where(.ph) a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 /* ---------- nav ---------- */
 .ph-nav {
@@ -61,6 +65,8 @@
   letter-spacing: 0.01em;
   text-decoration: none;
   line-height: 1;
+  padding: 10px 0;
+  margin: -10px 0;
 }
 .ph-nav nav {
   display: flex;
@@ -279,6 +285,7 @@
   gap: 4px;
 }
 .ph-result-list a {
+  text-decoration: none;
   display: flex;
   width: 100%;
   justify-content: space-between;

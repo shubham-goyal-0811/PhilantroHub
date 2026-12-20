@@ -2,6 +2,7 @@
 
 .ph-ls-head { padding: clamp(40px, 6vw, 96px) var(--m) clamp(48px, 6vw, 88px); }
 .ph-ls-crumb { margin: 0 0 16px; }
+.ph-ls-crumb a { display: inline-block; padding: 4px 0; }
 .ph-ls-head .ph-me-notice { margin: 0 0 24px; }
 
 .ph-ls-form { display: grid; gap: 20px; }

@@ -57,15 +57,15 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
+  let message = "Something went wrong";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
+    message = error.status === 404 ? "Page not found" : "Something went wrong";
     details =
       error.status === 404
-        ? "The requested page could not be found."
+        ? "This address doesn't lead anywhere. The link may be old or mistyped."
         : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
@@ -74,6 +74,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="ph ph-error">
+      <title>{`${message} · PhilantroHub`}</title>
       <h1 className="ph-h2">{message}</h1>
       <p className="ph-body">{details}</p>
       <p><a className="ph-btn" href="/">Back to PhilantroHub</a></p>

@@ -11,6 +11,7 @@ import "~/styles/auth.css";
 import "~/styles/signup.css";
 import "~/styles/profile.css";
 import "~/styles/listing.css";
+import TeamLink from "~/components/TeamLink";
 import { NOINDEX } from "~/lib/seo";
 
 export function meta() {
@@ -264,7 +265,7 @@ function DetailsForm({ ngo, needsProof, onCreated }: {
             </div>
             <p className="ph-su-hint">
                 The email and mobile number aren't shown to the public. PhilantroHub uses them to put donors in touch with you.
-                {ngo ? " To change the name or email, write to the PhilantroHub team." : ""}
+                {ngo ? <> To change the name or email, <TeamLink subject={`Change details for ${ngo.name}`} />.</> : null}
             </p>
             <FileField
                 name="logo" label="Logo" accept="image/png,image/jpeg,image/webp" file={files.logo} error={errors.logo} onPick={setFile}
