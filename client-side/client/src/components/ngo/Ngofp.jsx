@@ -1,12 +1,6 @@
-import Header from '../header/Header';
-import Part1 from './Part1';
 import React from 'react';
+import Part1 from './Part1';
 
 export default function Ngofp() {
-    return (
-        <>
-            <Header />
-            <Part1 />
-        </>
-    );
+    return <Part1 />;
 }

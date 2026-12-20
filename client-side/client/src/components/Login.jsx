@@ -1,87 +1,135 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import './frontpage/landing.css';
+import './auth.css';
 
-export default function Login () {
-    const [formData, setFormData] = useState({
-        mobileNo: '',
-        username: '',
-        email: '',
-        password: ''
-    });
-    const [errors, setErrors] = useState('');
+// The backend looks a user up by username, email OR mobile number. One field takes
+// any of them; we work out which it is and send the other two empty, as before.
+function toCredentials(id) {
+    const v = id.trim();
+    if (v.includes('@')) return { username: '', email: v, mobileNo: '' };
+    if (/^\+?[\d\s-]{7,}$/.test(v)) return { username: '', email: '', mobileNo: v.replace(/[\s-]/g, '') };
+    return { username: v, email: '', mobileNo: '' };
+}
+
+export default function Login() {
+    const [identifier, setIdentifier] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPass, setShowPass] = useState(false);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
     const navigate = useNavigate();
     const { login } = useAuth();
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prevState => ({
-            ...prevState,
-            [name]: value
-        }));
-    };
-
     const handleSubmit = (e) => {
         e.preventDefault();
-        const { mobileNo, username, email, password } = formData;
-    
-        if(!mobileNo && !username && !email){
-            setErrors('Please fill in at least one of Mobile, Username, or Email.');
+        if (!identifier.trim()) {
+            setError('Enter your username, email or mobile number.');
             return;
         }
-        if(!password){
-            setErrors("Please enter the password");
+        if (!password) {
+            setError('Enter your password.');
             return;
         }
-        setErrors('');
-    
-        const backendUrl = '/api/v1/users/login';
-    
-        axios.post(backendUrl, formData, { withCredentials: true })
-            .then(response => {
-                const loggedInUser = response.data?.data?.user || {};
-                login({ username: loggedInUser.username || username, role: loggedInUser.role });
-                navigate(loggedInUser.role === 'Admin' ? '/admin' : '/');
+        setError('');
+        setBusy(true);
+
+        const creds = toCredentials(identifier);
+        axios.post('/api/v1/users/login', { ...creds, password }, { withCredentials: true })
+            .then((response) => {
+                const user = response.data?.data?.user || {};
+                login({ username: user.username || creds.username, role: user.role });
+                navigate(user.role === 'Admin' ? '/admin' : '/');
             })
-            .catch(error => {
-                console.error('Error:', error);
-                setErrors('An error occurred. Please try again. Maybe check username or password');
+            .catch((err) => {
+                const status = err.response?.status;
+                if (status === 404) setError('No account matches that username, email or mobile number.');
+                else if (status === 401) setError('That password is not right. Try again.');
+                else setError('We could not log you in just now. Check your connection and try again.');
+                setBusy(false);
             });
-    };    
+    };
 
     return (
-        <div className="login-container flex justify-center items-center min-h-screen bg-gray-100">
-            <div className="login-form bg-white p-8 rounded-lg shadow-lg w-full max-w-md transition-transform transform hover:scale-105 duration-300">
-                <h2 className="text-2xl font-semibold mb-6 text-center text-black">Log in</h2>
-                {errors && <p className="text-red-500 mb-4 text-center">{errors}</p>}
-                <form onSubmit={handleSubmit}>
-                    <div className="mb-4">
-                        <label htmlFor="username" className="block text-gray-700">Username*</label>
-                        <input type="text" id="username" name="username" value={formData.username} onChange={handleChange} className="mt-1 block w-full px-4 py-3 border-2 border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200" required />
-                    </div>
-                    <div className="mb-4">
-                        <label htmlFor="mobileNo" className="block text-gray-700">Mobile</label>
-                        <input type="text" id="mobileNo" name="mobileNo" value={formData.mobileNo} onChange={handleChange} className="mt-1 block w-full px-4 py-3 border-2 border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200"/>
-                    </div>
-                    <div className="mb-4">
-                        <label htmlFor="email" className="block text-gray-700">Email</label>
-                        <input type="email" id="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full px-4 py-3 border-2 border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200"/>
-                    </div>
-                    <div className="mb-4">
-                        <label htmlFor="password" className="block text-gray-700">Password*</label>
-                        <input type="password" id="password" name="password" value={formData.password} required minLength="4" maxLength="20" onChange={handleChange} className="mt-1 block w-full px-4 py-3 border-2 border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-400 transition-all duration-200"/>
-                    </div>
-                    <div className="loginkro flex flex-col gap-4">
-                        <button type="submit" className="w-full bg-gray-900 text-white py-3 rounded-md hover:bg-gray-700 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-gray-400">
-                            Submit
+        <div className="ph ph-auth">
+            <figure className="ph-auth-fig">
+                <img
+                    src="/landing/women-self-help-group-foundation.jpg"
+                    alt="A women's self-help group meeting in a village in Cuddalore, Tamil Nadu"
+                    width="1600"
+                    height="1200"
+                />
+                <figcaption>Women's self-help group, Cuddalore, Tamil Nadu</figcaption>
+            </figure>
+
+            <div className="ph-auth-side">
+                <header className="ph-auth-nav">
+                    <Link to="/" className="ph-wordmark">PhilantroHub</Link>
+                    <Link to="/ngo" className="ph-link">Browse NGOs</Link>
+                </header>
+
+                <main className="ph-auth-main">
+                    <h1 className="ph-auth-title">Welcome back</h1>
+                    <p className="ph-auth-lead">
+                        Log in to follow the NGOs you back, or to post a fundraising ticket for your own.
+                    </p>
+
+                    <form className="ph-auth-form" onSubmit={handleSubmit} noValidate>
+                        <div className="ph-auth-row">
+                            <label htmlFor="identifier">Username, email or mobile</label>
+                            <input
+                                id="identifier"
+                                name="identifier"
+                                type="text"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                spellCheck="false"
+                                value={identifier}
+                                onChange={(e) => setIdentifier(e.target.value)}
+                                aria-invalid={!!error && !identifier.trim()}
+                                required
+                            />
+                        </div>
+
+                        <div className="ph-auth-row">
+                            <label htmlFor="password">Password</label>
+                            <div className="ph-auth-pass">
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type={showPass ? 'text' : 'password'}
+                                    autoComplete="current-password"
+                                    minLength={4}
+                                    maxLength={20}
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    aria-invalid={!!error && !!identifier.trim() && !password}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="ph-auth-toggle"
+                                    onClick={() => setShowPass((s) => !s)}
+                                    aria-pressed={showPass}
+                                >
+                                    {showPass ? 'Hide' : 'Show'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {error && <p className="ph-auth-error" role="alert">{error}</p>}
+
+                        <button type="submit" className="ph-btn ph-auth-submit" disabled={busy}>
+                            {busy ? 'Logging in…' : 'Log in'}
                         </button>
-                        <button className="w-full bg-gray-900 text-white py-3 rounded-md hover:bg-gray-700 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-gray-400" 
-                            onClick={() => navigate('./Signup')}>
-                            New?
-                        </button>
-                    </div>
-                </form>
+                    </form>
+
+                    <p className="ph-auth-alt">
+                        New to PhilantroHub? <Link to="/login/signup">Create an account</Link>, as a donor or for your NGO.
+                    </p>
+                </main>
             </div>
         </div>
     );

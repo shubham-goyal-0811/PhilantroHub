@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { upload } from "../middlewares/multer.middleware.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
-import { changeAvatar, changeCurrentPassword, changeIdproof, getCurrentUser, loginUser, logoutUser, refreshAccessToken, registerUser, updateAccountDetails } from "../controllers/user.controller.js";
+import { loginLimiter } from "../middlewares/rateLimit.middleware.js";
+import { changeAvatar, changeCurrentPassword, changeIdproof, getCurrentUser, getTeamContact, loginUser, logoutUser, refreshAccessToken, registerUser, updateAccountDetails } from "../controllers/user.controller.js";
 
 const router = Router();
 router.route("/register").post(
@@ -20,7 +21,8 @@ router.route("/register").post(
         }
     ]),registerUser);
 
-router.route("/login").post(loginUser)
+router.route("/login").post(loginLimiter, loginUser)
+router.route("/team-contact").get(getTeamContact);
 
 //secured routes
 router.route("/logout").post(verifyJWT,logoutUser);

@@ -1,68 +1,182 @@
-import React from "react";
-import { useLocation } from 'react-router-dom';
-import Header from '../header/Header';
+import React, { useEffect, useState } from "react";
+import { useLocation, useParams, Link } from "react-router-dom";
+import SiteNav from "../SiteNav";
+import { causeLabel, formatAmount, amountValue } from "../causes";
+import "../frontpage/landing.css";
+import "./detail.css";
+
+const fmtDate = (d) =>
+    d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+function mailto(ngo, ticket) {
+    const subject = ticket
+        ? `About your ticket: ${ticket.cause}`
+        : `Supporting ${ngo.name}`;
+    const body = ticket
+        ? `Hello ${ngo.name},\n\nI found your fundraising ticket "${ticket.cause}" (${formatAmount(ticket.amount)}) on PhilantroHub and would like to help. How can I contribute?\n\nThank you,\n`
+        : `Hello ${ngo.name},\n\nI found you on PhilantroHub and would like to support your work. How can I help?\n\nThank you,\n`;
+    return `mailto:${ngo.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 export default function ViewMore() {
     const location = useLocation();
-    const { ngo } = location.state || {};
+    const { name } = useParams();
+    // Router state is lost on refresh or when the link is shared, so fall back to
+    // looking the NGO up by the name in the URL.
+    const [ngo, setNgo] = useState(location.state?.ngo || null);
+    const [missing, setMissing] = useState(false);
+    const [tickets, setTickets] = useState(null);
+
+    useEffect(() => {
+        if (ngo) return;
+        let alive = true;
+        fetch(`/api/v1/ngo/getNgos?keyword=${encodeURIComponent(name)}`, { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((d) => {
+                if (!alive) return;
+                const found = (d?.data || []).find((n) => n.name === name);
+                found ? setNgo(found) : setMissing(true);
+            })
+            .catch(() => alive && setMissing(true));
+        return () => {
+            alive = false;
+        };
+    }, [ngo, name]);
+
+    useEffect(() => {
+        if (!ngo?._id) return;
+        let alive = true;
+        fetch(`/api/v1/ticket/${ngo._id}/getTickets`, { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((d) => alive && setTickets(Array.isArray(d?.data) ? d.data : []))
+            .catch(() => alive && setTickets([]));
+        return () => {
+            alive = false;
+        };
+    }, [ngo?._id]);
+
+    useEffect(() => {
+        document.title = ngo ? `${ngo.name} · PhilantroHub` : "PhilantroHub";
+        return () => {
+            document.title = "PhilantroHub";
+        };
+    }, [ngo]);
+
     if (!ngo) {
-        return <div>No NGO details available.</div>;
-    }
-    else {
-        console.log(ngo);
+        return (
+            <div className="ph ph-ngo">
+                <SiteNav />
+                <main className="ph-ngo-missing">
+                    <h1 className="ph-ngo-name">{missing ? "Not listed" : "Loading"}</h1>
+                    <p className="ph-ngo-lead">
+                        {missing ? `No NGO called “${name}” is in the directory.` : "Reading the directory…"}
+                    </p>
+                    {missing && <Link to="/ngo" className="ph-btn">Back to the directory</Link>}
+                </main>
+            </div>
+        );
     }
 
+    const initials = String(ngo.name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+    const total = (tickets || []).reduce((s, t) => s + amountValue(t.amount), 0);
+    const founder = ngo.createdBy?.fullName || ngo.createdBy?.username;
+    const longName = String(ngo.name).length > 16;
+
     return (
-        <>
-            <Header />
-            <div className="flex w-full h-full">
-                <div className="ngoaboutmain w-full min-h-screen flex flex-col justify-center items-center bg-[#d2c9c9] py-24 md:py-8" >
-                    <div className="view-more-page w-full h-auto flex flex-col md:flex-row justify-around items-center gap-6 md:gap-0" >
-                        <div className="imgandname flex flex-col justify-evenly items-center w-11/12 md:w-3/12 h-auto bg-[#f2f0ef] rounded-3xl shadow-2xl md:hover:scale-105 duration-300" style={{ padding: "1%", margin: "0.5%" }}>
-                            <div className="img flex justify-center w-1/2 md:w-6/12" style={{ padding: "1%", margin: "0.5%" }}>
-                                <img src={ngo.logo} alt={`${ngo.name} logo`} className="rounded-full shadow-2xl" />
-                            </div>
-                            <div className="name text-center" style={{ padding: "1%", margin: "0.5%" }}>
-                                <h1 className="text-4xl md:text-6xl font-bold">{ngo.name}</h1>
-                            </div>
-                            <div className="createdby flex flex-col justify-center items-center border-2 border-blue-900 border-dotted text-center" style={{ padding: "1%", margin: "0.5%" }}>
-                                <h1 className="text-xl md:text-2xl">Founded By:-</h1>
-                                <h1 className="text-xl md:text-2xl font-bold">{ngo.createdBy.fullName}</h1>
-                            </div>
-                        </div>
-                        <div className="descandcat border-2 w-11/12 md:w-6/12 flex flex-col bg-[#f2f0ef] rounded-3xl shadow-2xl md:hover:scale-105 duration-300" style={{ padding: "1%", margin: "0.5%" }}>
-                            <div className="aboutngo">
-                                <div className="desc1">
-                                    <h1 className="text-2xl md:text-4xl font-bold">About {ngo.name} :-</h1>
-                                    <p>{ngo.description}</p>
-                                </div>
-                                <div className="address" style={{ padding: "1%", margin: "0.5%" }}>
-                                    <h1 className="text-2xl font-bold">Address:-</h1>
-                                    <h1>{ngo.address}</h1>
-                                </div>
-                                <div className="contactno" style={{ padding: "1%", margin: "0.5%" }}>
-                                    <h1 className="text-2xl font-bold">Contact {ngo.name}:-</h1>
-                                    <h1>{ngo.contactNo}</h1>
-                                </div>
-                                <div className="emailngo" style={{ padding: "1%", margin: "0.5%" }}>
-                                    <h1 className="text-2xl font-bold">Email {ngo.name}:-</h1>
-                                    <h1>{ngo.email}</h1>
-                                </div>
-                            </div>
-                            <div className="raised-amount">
-                                <h1 className="text-2xl md:text-4xl font-bold">Raised by {ngo.name} :-</h1>
-                                <h2 className="text-xl">
-                                    {ngo.raised && ngo.raised !== "" ? `Raised: ${ngo.raised}` : "Not raised any amount."}
-                                </h2>
-                            </div>
-                            <div className="cat flex flex-col justify-center items-center">
-                                <p className="text-2xl font-bold">Category:</p>
-                                <p>{ngo.category}</p>
-                            </div>
-                        </div>
+        <div className="ph ph-ngo">
+            <SiteNav />
+            <main>
+                <section className="ph-ngo-head" aria-labelledby="ph-ngo-title">
+                    <div className="ph-ngo-intro">
+                        <p className="ph-ngo-crumb">
+                            <Link to="/ngo">Directory</Link>
+                            {ngo.category ? (
+                                <> / <Link to={`/ngo?cause=${encodeURIComponent(ngo.category)}`}>{causeLabel(ngo.category)}</Link></>
+                            ) : null}
+                        </p>
+                        <h1 id="ph-ngo-title" className={`ph-ngo-name ${longName ? "is-long" : ""}`}>{ngo.name}</h1>
+                        <p className="ph-ngo-meta">
+                            {causeLabel(ngo.category)}
+                            {ngo.address ? <> in {ngo.address}</> : null}
+                            {founder ? <>. Founded by {founder}.</> : "."}
+                        </p>
+                        {ngo.description ? <p className="ph-ngo-lead">{ngo.description}</p> : null}
+                        {ngo.email ? (
+                            <a className="ph-btn" href={mailto(ngo)}>Email {ngo.name}</a>
+                        ) : null}
                     </div>
-                </div>
-            </div>
-        </>
+                    <figure className="ph-ngo-logo">
+                        {ngo.logo ? (
+                            <img src={ngo.logo} alt={`${ngo.name} logo`} width="640" height="640" />
+                        ) : (
+                            <span aria-hidden="true" data-initials={initials} />
+                        )}
+                    </figure>
+                </section>
+
+                <section className="ph-ngo-tickets" aria-labelledby="ph-ngo-tickets-title">
+                    <div className="ph-ngo-tickets-head">
+                        <h2 id="ph-ngo-tickets-title" className="ph-ngo-h2">What they're raising for</h2>
+                        {tickets && tickets.length > 0 ? (
+                            <p className="ph-ngo-total">
+                                {total ? `${formatAmount(total)} asked` : `${tickets.length} open`}
+                                <span> across {tickets.length} ticket{tickets.length === 1 ? "" : "s"}</span>
+                            </p>
+                        ) : null}
+                    </div>
+                    {tickets === null ? (
+                        <p className="ph-ngo-empty">Reading their tickets…</p>
+                    ) : tickets.length === 0 ? (
+                        <p className="ph-ngo-empty">
+                            No open fundraising tickets right now.
+                            {ngo.email ? <> <a href={mailto(ngo)}>Write to them</a> to ask how you can help.</> : null}
+                        </p>
+                    ) : (
+                        <ul className="ph-ngo-list">
+                            {tickets.map((t) => (
+                                <li key={t._id} className="ph-ngo-ticket">
+                                    <p className="ph-ngo-amount">{formatAmount(t.amount)}</p>
+                                    <div>
+                                        <h3 className="ph-ngo-cause">{t.cause}</h3>
+                                        <p className="ph-ngo-date">
+                                            Posted {fmtDate(t.createdAt)}
+                                            {t.donor?.length ? ` · ${t.donor.length} backer${t.donor.length === 1 ? "" : "s"}` : ""}
+                                        </p>
+                                    </div>
+                                    {ngo.email ? (
+                                        <a className="ph-btn ph-btn-alt" href={mailto(ngo, t)}>Offer to help</a>
+                                    ) : null}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+
+                <section className="ph-ngo-contact" aria-labelledby="ph-ngo-contact-title">
+                    <h2 id="ph-ngo-contact-title" className="ph-ngo-h2">Get in touch</h2>
+                    <dl className="ph-ngo-facts">
+                        {ngo.email ? (
+                            <div><dt>Email</dt><dd><a href={mailto(ngo)}>{ngo.email}</a></dd></div>
+                        ) : null}
+                        {ngo.contactNo ? (
+                            <div><dt>Phone</dt><dd><a href={`tel:${String(ngo.contactNo).replace(/\s/g, "")}`}>{ngo.contactNo}</a></dd></div>
+                        ) : null}
+                        {ngo.address ? (
+                            <div><dt>Address</dt><dd>{ngo.address}</dd></div>
+                        ) : null}
+                        {founder ? (
+                            <div><dt>Founded by</dt><dd>{founder}</dd></div>
+                        ) : null}
+                    </dl>
+                </section>
+            </main>
+
+            <footer className="ph-ngo-foot">
+                <Link to={ngo.category ? `/ngo?cause=${encodeURIComponent(ngo.category)}` : "/ngo"} className="ph-ngo-next">
+                    More in {causeLabel(ngo.category).toLowerCase()}
+                </Link>
+                <Link to="/ngo" className="ph-link">Back to the full directory</Link>
+            </footer>
+        </div>
     );
 }

@@ -1,6 +1,6 @@
 import { User } from '../models/user.model.js';
 import { ApiError } from '../utils/ApiError.js';
-import { uploadOnCloudinary } from '../utils/cloudinary.js';
+import { uploadOnCloudinary, uploadPrivateDocument } from '../utils/cloudinary.js';
 import { asyncHandler } from '../utils/AsyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import jwt from 'jsonwebtoken';
@@ -26,74 +26,107 @@ const generateAccessandRfreshToken = async (userId)=>{
 
 const registerUser = asyncHandler(async (req,res) =>{
     const {fullName,email,username,confirmpassword,password,mobileNo,role} = req.body;
+    // NGO Darpan unique ID: two-letter state code / year / serial, e.g. DL/2017/0123456.
+    const darpanId = String(req.body.darpanId || "").toUpperCase().replace(/\s+/g, "");
+    // Collect every temp upload so each early exit can clean up after itself.
+    const tempFiles = ["idProof","avatar","NGODOC"]
+        .map((f) => req.files?.[f]?.[0]?.path)
+        .filter(Boolean);
+    const fail = (status, message) => {
+        tempFiles.forEach((p) => fs.existsSync(p) && fs.unlinkSync(p));
+        throw new ApiError(status, message);
+    };
+
+    // (The old .some() callback had no return, so this check never fired.)
     if(
-        [fullName,email,username,password,confirmpassword,role].some((field)=>{
-             field?.trim() === ""
-        })
-        // we can use map too
+        [fullName,email,username,password,confirmpassword,role,mobileNo].some(
+            (field) => typeof field !== "string" || field.trim() === ""
+        )
     )
     {
-        throw new ApiError(400,"All Fields are required");
+        fail(400,"All fields are required");
     }
 
     if(confirmpassword !== password){
-        throw new ApiError(400,"Password and confirm password should match");
+        fail(400,"Password and confirm password should match");
     }
 
     // Admin accounts cannot be created through public registration.
     // Only "User" and "NGO" may self-register; admins are provisioned via
     // the create-admin script or promoted by an existing admin.
     if(!["User","NGO"].includes(role)){
-        throw new ApiError(400,"Invalid role. Allowed roles are 'User' or 'NGO'");
+        fail(400,"Invalid role. Allowed roles are 'User' or 'NGO'");
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-        throw new ApiError(400, "Invalid email format");
+        fail(400, "Invalid email format");
     }
 
-    const pattern = /^[7-9]\d{9}$/;
+    // Indian mobile numbers start with 6, 7, 8 or 9.
+    const pattern = /^[6-9]\d{9}$/;
     if(!pattern.test(mobileNo)){
-        throw new ApiError(400,"Please enter a valid mobile number");
+        fail(400,"Please enter a valid mobile number");
     }
 
-    const idProofLocalPath = req.files?.idProof[0].path;
+    const isNgo = role === "NGO";
+    if (isNgo && !/^[A-Z]{2}\/\d{4}\/\d{6,8}$/.test(darpanId)) {
+        fail(400, "Please enter a valid NGO Darpan ID, like DL/2017/0123456");
+    }
+
+    const idProofLocalPath = req.files?.idProof?.[0]?.path;
+    const ngoDocLocalPath = req.files?.NGODOC?.[0]?.path;
     let avatarLocalPath;
     if(req.files && Array.isArray(req.files.avatar) && req.files.avatar.length > 0){
         avatarLocalPath = req.files.avatar[0].path;
     }
 
-    if(!idProofLocalPath){
-        throw new ApiError(400,"ID Proof document is required");
+    // ID proof and the registration certificate are required for NGO accounts only.
+    if(isNgo && !idProofLocalPath){
+        fail(400,"ID Proof document is required");
+    }
+    if(isNgo && !ngoDocLocalPath){
+        fail(400,"NGO registration certificate is required");
     }
 
     const existUser = await User.findOne({
-        $or:[{username} , {email}, {mobileNo}]
+        $or:[{username: username.toLowerCase()} , {email: email.toLowerCase()}, {mobileNo}]
     });
     if(existUser){
-        fs.unlinkSync(idProofLocalPath);
-        if(avatarLocalPath)    fs.unlinkSync(avatarLocalPath);
-        throw new ApiError(409,"User with this email or Username or Mobile Number already exists");
+        fail(409,"User with this email or Username or Mobile Number already exists");
     }
+    if(isNgo && await User.exists({ darpanId })){
+        fail(409,"An account with this NGO Darpan ID already exists");
+    }
+    // Donors don't send the certificate; drop a stray one rather than keep it.
+    if(!isNgo && ngoDocLocalPath && fs.existsSync(ngoDocLocalPath)) fs.unlinkSync(ngoDocLocalPath);
 
     
-    const idProof = await uploadOnCloudinary(idProofLocalPath);
+    const idProof = await uploadPrivateDocument(idProofLocalPath);
     const avatar = await uploadOnCloudinary(avatarLocalPath);
+    const ngoDocument = isNgo ? await uploadPrivateDocument(ngoDocLocalPath) : null;
 
-    if(!idProof){
+    if(idProofLocalPath && !idProof){
         throw new ApiError(500,"Something went wrong while Uploading the idProof");
-        
+    }
+    if(isNgo && !ngoDocument){
+        throw new ApiError(500,"Something went wrong while uploading the NGO registration certificate");
     }
 
     const user = await User.create({
         fullName,
-        idProof : idProof.url,
+        idProof : idProof || undefined,
         avatar : avatar?.url || "",
         email,
         password,
         username : username.toLowerCase(),
         mobileNo,
-        role
+        role,
+        ...(isNgo ? {
+            darpanId,
+            ngoDocument,
+            verification : { status : "pending" },
+        } : {}),
     })
 
     const userCreated = await User.findById(user._id).select(
@@ -116,6 +149,10 @@ const loginUser = asyncHandler(async (req,res)=>{
 
     if(!username && !email && !mobileNo){
         throw new ApiError(400,"Kindly Fill Atleast one of the given fields");
+    }
+    // Objects here would be read as MongoDB operators, e.g. {"$ne": null}.
+    if([username,email,mobileNo].some((v) => v !== undefined && typeof v !== "string") || typeof password !== "string"){
+        throw new ApiError(400,"Invalid login details");
     }
     
     const user = await User.findOne({
@@ -156,12 +193,19 @@ const loginUser = asyncHandler(async (req,res)=>{
     )
 })
 
+// GET /api/v1/users/team-contact: where donors send offers of help (the first admin's email).
+const getTeamContact = asyncHandler(async (_req,res)=>{
+    const admin = await User.findOne({ role : "Admin" }).sort({ _id : 1 }).select("email");
+    return res.status(200).json(new ApiResponse(200,{ email : admin?.email || null },"Team contact"));
+})
+
 const logoutUser = asyncHandler(async (req,res)=>{
     await User.findByIdAndUpdate(
         req.user._id,
         {
-            $set:{
-                refreshToken : undefined
+            // $set to undefined is dropped by Mongoose, which left the refresh token valid.
+            $unset:{
+                refreshToken : 1
             }
         },
         {
@@ -268,20 +312,20 @@ const changeIdproof = asyncHandler(async (req,res)=>{
     if(!proofLocalPath){
         throw new ApiError(400,"Please upload the new Proof");
     }
-    const proof = await uploadOnCloudinary(proofLocalPath);
-    if(!proof.url){
+    const proof = await uploadPrivateDocument(proofLocalPath);
+    if(!proof){
         throw new ApiError(500,"Something went wrong while updating the proof");
     }
     await User.findByIdAndUpdate(req.user?._id,
         {
             $set:{
-                idProof : proof.url
+                idProof : proof
             }
         },
         {new : true}
     ).select("-password -refreshToken");
 
-    return res.status(200).json(new ApiResponse(200,proof,"IDProof Updated successfully"))
+    return res.status(200).json(new ApiResponse(200,{},"IDProof Updated successfully"))
 })
 
 const changeAvatar = asyncHandler(async(req,res)=>{
@@ -293,7 +337,7 @@ const changeAvatar = asyncHandler(async(req,res)=>{
 
     const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-    if(!avatar.url){
+    if(!avatar?.url){
         throw new ApiError(400,"Error in uploading image on cloudinary");
     }
 
@@ -310,6 +354,7 @@ const changeAvatar = asyncHandler(async(req,res)=>{
 })
 
 export {
+    getTeamContact,
     registerUser,
     loginUser,
     logoutUser,

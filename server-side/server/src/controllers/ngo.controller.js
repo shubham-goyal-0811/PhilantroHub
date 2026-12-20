@@ -1,10 +1,14 @@
 import { Ngo } from "../models/ngo.model.js";
 import { ApiError } from "../utils/ApiError.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import { uploadOnCloudinary, uploadPrivateDocument } from "../utils/cloudinary.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import fs from "fs";
+import { escapeRegex } from "../utils/escapeRegex.js";
 import { User } from "../models/user.model.js";
+import { hiddenOwnerIds, isHiddenOwner, PUBLIC_NGO_FIELDS, PUBLIC_OWNER_FIELDS } from "../utils/visibility.js";
+
+// Indian mobile numbers start with 6, 7, 8 or 9.
+const MOBILE = /^[6-9]\d{9}$/;
 
 const registerNgo = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user?._id);
@@ -22,8 +26,7 @@ const registerNgo = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Invalid email format");
   }
 
-  const pattern = /^[7-9]\d{9}$/;
-  if (!pattern.test(contactNo)) {
+  if (!MOBILE.test(contactNo)) {
     throw new ApiError(400, "Please enter a valid mobile number");
   }
 
@@ -35,17 +38,18 @@ const registerNgo = asyncHandler(async (req, res) => {
     throw new ApiError(400, "NGO with same name or email already exists");
   }
 
-  const idProofPath = req.files?.idProof[0].path;
+  const idProofPath = req.files?.idProof?.[0]?.path;
   let logoPath;
   if (req.files && Array.isArray(req.files.logo) && req.files.logo.length > 0) {
     logoPath = req.files.logo[0].path;
   }
 
-  if (!idProofPath) {
+  // The certificate given at signup is the NGO's proof unless a new one is sent.
+  if (!idProofPath && !user.ngoDocument) {
     throw new ApiError(400, "NGO Proof is required");
   }
 
-  const idProof = await uploadOnCloudinary(idProofPath);
+  const idProof = idProofPath ? await uploadPrivateDocument(idProofPath) : user.ngoDocument;
   const logo = await uploadOnCloudinary(logoPath);
 
   if (!idProof) {
@@ -62,12 +66,12 @@ const registerNgo = asyncHandler(async (req, res) => {
     address,
     category,
     contactNo,
-    idProof: idProof.url,
+    idProof,
     logo: logo?.url || "",
     createdBy: req.user._id,
   });
 
-  const ngoCreated = await Ngo.findById(ngo._id).select(" -refreshToken");
+  const ngoCreated = await Ngo.findById(ngo._id).select("-idProof");
   if (!ngoCreated) {
     throw new ApiError(500, "Something went wrong");
   }
@@ -77,24 +81,21 @@ const registerNgo = asyncHandler(async (req, res) => {
 });
 
 const getAllNgo = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = {
     $or: [
-      { title: { $regex: keyword, $options: "i" } },
-      {
-        description: { $regex: keyword, $options: "i" },
-      },
+      { name: { $regex: keyword, $options: "i" } },
+      { description: { $regex: keyword, $options: "i" } },
     ],
+    // NGOs whose account is awaiting (or failed) verification are not public.
+    createdBy: { $nin: await hiddenOwnerIds() },
   };
 
+  // Only the owner's public fields are exposed; the rest of the user document stays private.
   const ngos = await Ngo.find(query)
-    .populate({ path: "createdBy", model: "User" })
-    .sort({ createdAt: -1 })
-    .select(" -donors -createdBy -idProof");
-  //populate to be added later
-  if (!ngos) {
-    throw new ApiError(404, "No Ngos found");
-  }
+    .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
+    .sort({ _id: -1 }) // newest first; NGOs have no createdAt, but ids are time-ordered
+    .select(PUBLIC_NGO_FIELDS);
   return res
     .status(200)
     .json(new ApiResponse(200, ngos, "NGOs Fetched succesfully"));
@@ -106,10 +107,9 @@ const getNgobyId = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please enter the NGO to be searched");
   }
   const ngo = await Ngo.findById(ngoId)
-    .populate({ path: "createdBy", model: "User" })
-    .sort({ createdAt: -1 })
-    .select(" -donors -createdBy -idProof"); //populate to tbe added later
-  if (!ngo) {
+    .populate({ path: "createdBy", model: "User", select: PUBLIC_OWNER_FIELDS })
+    .select(PUBLIC_NGO_FIELDS);
+  if (!ngo || isHiddenOwner(ngo.createdBy)) {
     throw new ApiError(404, "No Ngo found with the given criteria");
   }
   return res.status(200).json(new ApiResponse(200, ngo, "Ngo found"));
@@ -120,7 +120,9 @@ const getNgobyAdmin = asyncHandler(async (req, res) => {
   if (user.role !== "NGO") {
     throw new ApiError(401, "Unauthorized request");
   }
-  const ngos = await Ngo.find({ createdBy: user._id });
+  const ngos = await Ngo.find({ createdBy: user._id })
+    .select("-idProof -donors")
+    .populate({ path: "raise", select: "amount cause createdAt", options: { sort: { createdAt: -1 } } });
   if (!ngos) {
     throw new ApiError(404, "No NGO found listed by you");
   }
@@ -157,7 +159,13 @@ const updateNgo = asyncHandler(async (req, res) => {
 
   const ngo = await Ngo.findById(id);
   if (!ngo) {
-    throw new ApiError(500, "Something went wrong while updtaing the ngo");
+    throw new ApiError(404, "NGO not found");
+  }
+  if (!ngo.createdBy?.equals(user._id)) {
+    throw new ApiError(403, "You can only edit your own NGO");
+  }
+  if (contactNo && !MOBILE.test(contactNo)) {
+    throw new ApiError(400, "Please enter a valid mobile number");
   }
   if(description){
     ngo.description = description;
@@ -179,8 +187,9 @@ const updateNgo = asyncHandler(async (req, res) => {
     ngo.logo = logo.url;
   }
   await ngo.save();
-  
-  return res.status(200).json(new ApiResponse(200, ngo, "Updation succesfull"));
+
+  const { idProof, ...saved } = ngo.toObject();
+  return res.status(200).json(new ApiResponse(200, saved, "Updation succesfull"));
 });
 
 export { registerNgo, getAllNgo, getNgobyId, getNgobyAdmin, updateNgo };

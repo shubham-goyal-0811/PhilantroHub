@@ -4,10 +4,12 @@ import { Ticket } from "../models/raise.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
+import { signedDocumentUrl } from "../utils/cloudinary.js";
+import { escapeRegex } from "../utils/escapeRegex.js";
 
 // GET /api/v1/admin/stats — high level counts for the dashboard overview
 const getStats = asyncHandler(async (req, res) => {
-  const [totalUsers, donors, ngoUsers, admins, totalNgos, totalTickets] =
+  const [totalUsers, donors, ngoUsers, admins, totalNgos, totalTickets, pendingVerifications] =
     await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: "User" }),
@@ -15,12 +17,14 @@ const getStats = asyncHandler(async (req, res) => {
       User.countDocuments({ role: "Admin" }),
       Ngo.countDocuments(),
       Ticket.countDocuments(),
+      User.countDocuments({ role: "NGO", "verification.status": "pending" }),
     ]);
 
   const stats = {
     users: { total: totalUsers, donors, ngo: ngoUsers, admins },
     ngos: totalNgos,
     tickets: totalTickets,
+    pendingVerifications,
   };
 
   return res
@@ -30,7 +34,7 @@ const getStats = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/users?keyword= — list/search every user
 const getAllUsers = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -63,15 +67,18 @@ const updateUserRole = asyncHandler(async (req, res) => {
     throw new ApiError(400, "You cannot change your own role");
   }
 
-  const user = await User.findByIdAndUpdate(
-    id,
-    { $set: { role } },
-    { new: true }
-  ).select("-password -refreshToken");
-
-  if (!user) {
+  const current = await User.findById(id).select("role verification.status");
+  if (!current) {
     throw new ApiError(404, "User not found");
   }
+
+  const changes = { role };
+  if (role === "NGO" && current.role !== "NGO" && !current.verification?.status) {
+    changes["verification.status"] = "pending";
+  }
+
+  const user = await User.findByIdAndUpdate(id, { $set: changes }, { new: true })
+    .select("-password -refreshToken");
 
   return res
     .status(200)
@@ -108,7 +115,7 @@ const deleteUser = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/ngos?keyword= — list every NGO with its owner
 const getAllNgosAdmin = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -120,8 +127,9 @@ const getAllNgosAdmin = asyncHandler(async (req, res) => {
     : {};
 
   const ngos = await Ngo.find(query)
+    .select("-idProof")
     .populate({ path: "createdBy", select: "username email role" })
-    .sort({ createdAt: -1 });
+    .sort({ _id: -1 });
 
   return res
     .status(200)
@@ -146,7 +154,7 @@ const deleteNgo = asyncHandler(async (req, res) => {
 
 // GET /api/v1/admin/tickets?keyword= — list every fundraising ticket
 const getAllTicketsAdmin = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword || "";
+  const keyword = escapeRegex(req.query.keyword);
   const query = keyword
     ? {
         $or: [
@@ -182,7 +190,61 @@ const deleteTicket = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, { _id: id }, "Ticket deleted successfully"));
 });
 
+// GET /api/v1/admin/verifications?status=pending|verified|rejected
+// NGO accounts with their Darpan ID and documents, for review.
+const getVerifications = asyncHandler(async (req, res) => {
+  const status = ["pending", "verified", "rejected"].includes(req.query.status)
+    ? req.query.status
+    : "pending";
+  const accounts = await User.find({ role: "NGO", "verification.status": status })
+    .select("fullName username email mobileNo darpanId idProof ngoDocument verification createdAt")
+    .populate({ path: "verification.reviewedBy", select: "username" })
+    .sort({ createdAt: status === "pending" ? 1 : -1 }) // oldest request first
+    .lean();
+
+  const ngoCounts = await Ngo.aggregate([
+    { $match: { createdBy: { $in: accounts.map((a) => a._id) } } },
+    { $group: { _id: "$createdBy", count: { $sum: 1 }, names: { $push: "$name" } } },
+  ]);
+  const byOwner = Object.fromEntries(ngoCounts.map((c) => [String(c._id), c]));
+  const data = accounts.map((a) => ({
+    ...a,
+    idProof: signedDocumentUrl(a.idProof),
+    ngoDocument: signedDocumentUrl(a.ngoDocument),
+    ngos: byOwner[String(a._id)]?.names || [],
+  }));
+
+  return res.status(200).json(new ApiResponse(200, data, "Verifications fetched successfully"));
+});
+
+// PATCH /api/v1/admin/users/:id/verification  { status: "verified" | "rejected", note }
+const setVerification = asyncHandler(async (req, res) => {
+  const { status } = req.body;
+  const note = String(req.body.note || "").trim().slice(0, 500);
+  if (!["verified", "rejected"].includes(status)) {
+    throw new ApiError(400, "Status must be 'verified' or 'rejected'");
+  }
+  if (status === "rejected" && !note) {
+    throw new ApiError(400, "Say why the account was rejected, so the NGO can fix it");
+  }
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, role: "NGO" },
+    {
+      $set: {
+        verification: { status, note, reviewedBy: req.user._id, reviewedAt: new Date() },
+      },
+    },
+    { new: true }
+  ).select("fullName username darpanId verification");
+  if (!user) {
+    throw new ApiError(404, "NGO account not found");
+  }
+  return res.status(200).json(new ApiResponse(200, user, `Account ${status}`));
+});
+
 export {
+  getVerifications,
+  setVerification,
   getStats,
   getAllUsers,
   updateUserRole,

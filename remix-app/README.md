@@ -1,87 +1,44 @@
-# Welcome to React Router!
+# PhilantroHub frontend
 
-A modern, production-ready template for building full-stack React applications using React Router.
+The PhilantroHub web app, built with React Router 7 and TypeScript. It gets its data from the Express
+API in `../server-side/server`.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Development
 
-## Features
-
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-
-## Getting Started
-
-### Installation
-
-Install the dependencies:
+Start the API on port 8000 first, then:
 
 ```bash
 npm install
+npm run dev        # http://localhost:5173
+npm run typecheck
 ```
 
-### Development
+In development, `/api` requests are proxied to `http://127.0.0.1:8000` (see `vite.config.ts`).
 
-Start the development server with HMR:
+## Production on Render
 
-```bash
-npm run dev
-```
+`../render.yaml` sets up the API and this app as two free services.
 
-Your application will be available at `http://localhost:5173`.
+1. Create a MongoDB Atlas cluster and a database user, and allow access from anywhere (`0.0.0.0/0`),
+   since free Render services have no fixed address.
+2. In Render, choose New > Blueprint, pick this repo and branch, and fill in `MONGODB_URL` (with its
+   final slash) and the three Cloudinary values.
+3. From your own machine, create the admin in the new database:
+   `cd server-side/server && MONGODB_URL="<same value>" npm run create-admin -- --email <real inbox> --username <name> --password <password> --mobileNo <number>`
 
-## Building for Production
+Free services sleep when idle, so the first visit after a quiet spell is slow.
 
-Create a production build:
+## Production elsewhere
 
 ```bash
 npm run build
+API_URL=https://your-api-address npm start
 ```
 
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
-
-```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
-```
-
-The containerized application can be deployed to any platform that supports Docker, including:
-
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+- `API_URL`: where `/api` requests are forwarded (`app/routes/api-proxy.ts`), so the browser only sees
+  one origin and the login cookies work. The site must be served over HTTPS.
+- `SITE_URL`: the site's public address, for canonical links, sharing tags and the sitemap. On Render it
+  defaults to the `onrender.com` address, so set it only for a custom domain.
+- `MONGODB_URL`: only needed by `/health`.
+- Create the first admin before launch (`npm run create-admin` in the server folder). Donors' offers of
+  help are emailed to that account's address, which is visible on the site, so use a real inbox.

@@ -1,162 +1,222 @@
-import React, { useEffect, useState, useRef } from "react";
-import { useNavigate } from 'react-router-dom';
-import gsap from 'gsap';
-import ScrollTrigger from 'gsap/ScrollTrigger';
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import SiteNav from "../SiteNav";
+import { CAUSES, causeLabel, formatAmount, amountValue } from "../causes";
+import "../frontpage/landing.css";
+import "./directory.css";
 
-gsap.registerPlugin(ScrollTrigger);
+// The NGO directory: every listed NGO, filterable by cause and searchable, with
+// each NGO's open fundraising tickets summarised beside it.
+export default function Part1() {
+    const [params, setParams] = useSearchParams();
+    const cause = params.get("cause") || "";
+    const query = params.get("q") || "";
 
-export default function Part1({ searchQuery }) {
-    const ngoTypesArray = [
-        "All NGOS",
-        "Charitable Organizations",
-        "Advocacy NGOs",
-        "Social Welfare Organizations",
-        "Environmental NGOs",
-        "Educational NGOs",
-        "Healthcare NGOs",
-        "Cultural NGOs",
-        "Microfinance NGOs",
-        "Religious NGOs",
-        "Research and Policy NGOs",
-        "Disaster Relief NGOs",
-        "Rural Development NGOs",
-        "Youth and Sports NGOs",
-        "Women Empowerment NGOs"
-    ];
-
-    const [ngosArray, setNgosArray] = useState([]);
-    const [filteredNgos, setFilteredNgos] = useState([]);
-    const [selectedType, setSelectedType] = useState("");
-    const ngoRefs = useRef([]);
-    const typeRefs = useRef([]);
-    const [hasAnimated, setHasAnimated] = useState(false);
-    const navigate = useNavigate();
+    const [ngos, setNgos] = useState(null); // null = loading
+    const [failed, setFailed] = useState(false);
+    const [tickets, setTickets] = useState(null); // null = loading or unavailable
 
     useEffect(() => {
-        fetchNgos();
+        let alive = true;
+        fetch("/api/v1/ngo/getNgos", { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((d) => alive && setNgos(Array.isArray(d?.data) ? d.data : []))
+            .catch(() => {
+                if (!alive) return;
+                setFailed(true);
+                setNgos([]);
+            });
+        fetch("/api/v1/ticket/getTickets", { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((d) => alive && setTickets(Array.isArray(d?.data) ? d.data : []))
+            .catch(() => {}); // the directory still works without ticket totals
+        return () => {
+            alive = false;
+        };
     }, []);
 
-    useEffect(() => {
-        if (filteredNgos.length > 0 && !hasAnimated) {
-            //NGOs animation
-            gsap.fromTo(
-                ngoRefs.current,
-                { opacity: 0, y: 50 },
-                { opacity: 1, y: 0, stagger: 0.4, duration: 1.5 }
-            );
-
-            //categories animation
-            gsap.fromTo(
-                typeRefs.current,
-                { opacity: 0, y: 50 },
-                { opacity: 1, y: 0, stagger: 0.4, duration: 1.5 }
-            );
-            setHasAnimated(true);
-        }
-    }, [filteredNgos, hasAnimated]);
-
-    //fetching data and storing it in ngos and filteredngos array.
-    const fetchNgos = async () => {
-        try {
-            const response = await fetch('/api/v1/ngo/getNgos', {
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            const data = await response.json();
-            console.log('Fetched NGOs:', data);
-            if (data.success && Array.isArray(data.data)) {
-                setNgosArray(data.data);
-                setFilteredNgos(data.data);
-            } else {
-                console.error('Fetched data is not an array:', data);
-            }
-        } catch (error) {
-            console.error('Error fetching NGOs:', error);
-        }
-    };
-
-    //filtering of NGOs
-    const handleTypeClick = (type) => {
-        setSelectedType(type);
-        const filtered = ngosArray.filter((ngo) => {
-            const ngoCategory = ngo.category ? ngo.category.toLowerCase() : "";
-            const selectedCategory = type.toLowerCase();
-            return ngoCategory.includes(selectedCategory) || selectedCategory.includes(ngoCategory);
+    const ticketsByNgo = useMemo(() => {
+        const map = {};
+        (tickets || []).forEach((t) => {
+            const id = t.ngo?._id || t.ngo;
+            if (!id) return;
+            (map[id] = map[id] || []).push(t);
         });
-        setFilteredNgos(filtered);
+        return map;
+    }, [tickets]);
+
+    const counts = useMemo(() => {
+        const c = {};
+        (ngos || []).forEach((n) => (c[n.category] = (c[n.category] || 0) + 1));
+        return c;
+    }, [ngos]);
+
+    const shown = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return (ngos || []).filter((n) => {
+            if (cause && n.category !== cause) return false;
+            if (!q) return true;
+            return [n.name, n.description, n.address, causeLabel(n.category)]
+                .some((f) => String(f || "").toLowerCase().includes(q));
+        });
+    }, [ngos, cause, query]);
+
+    const update = (key, value) => {
+        const next = new URLSearchParams(params);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        setParams(next, { replace: true });
     };
 
-    //clear button
-    if (selectedType === "All NGOS") {
-        setSelectedType("");
-        setFilteredNgos(ngosArray);
+    const openTickets = tickets ? tickets.length : null;
+
+    let body;
+    if (ngos === null) {
+        body = <p className="ph-dir-state">Reading the directory…</p>;
+    } else if (failed) {
+        body = (
+            <div className="ph-dir-state">
+                <p>The directory can't be reached right now.</p>
+                <button type="button" className="ph-btn" onClick={() => window.location.reload()}>Try again</button>
+            </div>
+        );
+    } else if (ngos.length === 0) {
+        body = (
+            <div className="ph-dir-state">
+                <p>No NGO has listed itself yet.</p>
+                <Link to="/login/signup" className="ph-btn">List the first one</Link>
+            </div>
+        );
+    } else if (shown.length === 0) {
+        body = (
+            <div className="ph-dir-state">
+                <p>
+                    Nothing matches
+                    {query ? <> “{query}”</> : null}
+                    {cause ? <> under {causeLabel(cause).toLowerCase()}</> : null}.
+                </p>
+                <button type="button" className="ph-btn ph-btn-alt" onClick={() => setParams({}, { replace: true })}>
+                    Show every NGO
+                </button>
+            </div>
+        );
+    } else {
+        body = (
+            <ul className="ph-dir-list">
+                {shown.map((n, i) => (
+                    <NgoRow key={n._id} ngo={n} tickets={tickets ? ticketsByNgo[n._id] || [] : null} index={i} />
+                ))}
+            </ul>
+        );
     }
 
-    const handleViewMore = (ngo) => {
-        navigate(`/view-more/${ngo.name}`, { state: { ngo } });
-    };
+    return (
+        <div className="ph ph-dir">
+            <SiteNav />
+            <main>
+                <section className="ph-dir-head" aria-labelledby="ph-dir-title">
+                    <div className="ph-dir-intro">
+                        <h1 id="ph-dir-title" className="ph-dir-title">The directory</h1>
+                        <p className="ph-dir-lead">
+                            Every NGO on PhilantroHub, newest first. Pick a cause, search by name or place,
+                            and open one to see who runs it and what it is raising money for.
+                        </p>
+                    </div>
+                    <div className="ph-dir-search">
+                        <label htmlFor="ph-dir-q">Search the directory</label>
+                        <input
+                            id="ph-dir-q"
+                            type="search"
+                            placeholder="Name, town or what they do"
+                            value={query}
+                            onChange={(e) => update("q", e.target.value)}
+                        />
+                        <p className="ph-dir-count" aria-live="polite">
+                            {ngos === null
+                                ? "Counting…"
+                                : `${shown.length} of ${ngos.length} NGO${ngos.length === 1 ? "" : "s"}`}
+                            {openTickets !== null && ngos?.length ? ` · ${openTickets} open ticket${openTickets === 1 ? "" : "s"}` : ""}
+                        </p>
+                    </div>
+                </section>
+
+                <div className="ph-dir-causes" role="group" aria-label="Filter by cause">
+                    <button type="button" aria-pressed={!cause} onClick={() => update("cause", "")}>
+                        All causes{ngos ? <span>{ngos.length}</span> : null}
+                    </button>
+                    {CAUSES.map(([value, label]) => (
+                        <button
+                            key={value}
+                            type="button"
+                            aria-pressed={cause === value}
+                            className={counts[value] ? "" : "is-empty"}
+                            onClick={() => update("cause", cause === value ? "" : value)}
+                        >
+                            {label}
+                            {counts[value] ? <span>{counts[value]}</span> : null}
+                        </button>
+                    ))}
+                </div>
+
+                <section className="ph-dir-results" aria-label="NGOs">{body}</section>
+            </main>
+
+            <footer className="ph-dir-foot">
+                <h2 className="ph-dir-foot-title">Run an NGO? List it here</h2>
+                <div>
+                    <p>Register with your identity proof, choose your cause, and post your first fundraising ticket.</p>
+                    <Link to="/login/signup" className="ph-btn ph-btn-dark">List your NGO</Link>
+                </div>
+            </footer>
+        </div>
+    );
+}
+
+function NgoRow({ ngo, tickets, index }) {
+    const initials = String(ngo.name || "?")
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join("")
+        .toUpperCase();
+    const total = (tickets || []).reduce((s, t) => s + amountValue(t.amount), 0);
+    const latest = tickets?.[0];
 
     return (
-        <div className="parentmain1 h-full w-full bg-[#d2c9c9]">
-            <div className="childmain1 h-full overflow-hidden">
-                <div className="w-full flex justify-center">
-                    <h1 className="text-3xl md:text-5xl lg:text-7xl font-bold">NGO's</h1>
-                </div>
-                <div className="ngos h-full flex flex-col md:flex-row justify-around overflow-hidden">
-                    <div className="cate flex flex-col w-full md:w-3/12 h-2/12 items-center text-nowrap bg-[#f2f0ef] rounded-3xl shadow-2xl shadow-stone-800 duration-200" style={{ padding: "1%", margin: "2%" }}>
-                        <h1 className="text-3xl md:text-5xl text" style={{ padding: "1%", margin: "0.5%" }}>
-                            Categories
-                        </h1>
-                        <hr className="h-1 bg-slate-400 w-full rounded-full m-3" />
-                        <div className="types flex flex-col text-center">
-                            {ngoTypesArray.map((type, index) => (
-                                <span
-                                    key={index}
-                                    ref={(el) => typeRefs.current[index] = el}
-                                    className={`catespan w-full text-lg md:text-2xl rounded-full ${selectedType === type ? "bg-gray-200 font-bold" : ""}`}
-                                    style={{ padding: "3%", margin: "0.5%" }}
-                                    onClick={() => handleTypeClick(type)}
-                                >
-                                    {type}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="ngosdiv w-full md:w-9/12 flex flex-col items-center" style={{ padding: "1%", margin: "0.5%" }}>
-                        {filteredNgos.map((ngo, index) => (
-                            <div
-                                ref={(el) => ngoRefs.current[index] = el}
-                                className="ngospace w-full md:w-10/12 h-auto flex flex-col text-2xl md:text-4xl justify-center bg-[#f2f0ef] rounded-3xl shadow-2xl shadow-stone-800 p-4 md:p-2"
-                                style={{ margin: "0.5%" }}
-                                key={index}
-                            >
-                                <div className="ngoTitle flex items-center justify-center w-full">
-                                    <div className="ngotitle flex w-full md:w-1/2 text-center justify-center">
-                                        <h1 className="font-bold text-3xl md:text-5xl">{ngo.name}</h1>
-                                    </div>
-                                </div>
-                                <div className="ngodes&img flex flex-col md:flex-row items-center justify-evenly w-full gap-4 md:gap-0">
-                                    <div className="ngoimg flex justify-center items-center" style={{ padding: "0.5%", margin: "0.5%" }}>
-                                        <div className="imghere flex w-32 md:w-2/12 items-center">
-                                            <img src={ngo.logo} alt="imgngo" className="rounded-full shadow-2xl w-full" />
-                                        </div>
-                                    </div>
-                                    <div className="ngodescription flex w-full md:w-6/12 text-center items-center justify-center border-2 border-[#bca77e] border-dashed rounded-2xl" style={{ padding: "0.5%", margin: "0.5%" }}>
-                                        <h2 className="text-base md:text-2xl">{ngo.description}</h2>
-                                    </div>
-                                </div>
-                                <div className="visitbutton flex justify-center">
-                                    <button className="bg-slate-300 rounded-lg text-xl hover:bg-slate-500 duration-200 hover:text-white" style={{ padding: "0.5%", margin: "0.5%" }} onClick={() => handleViewMore(ngo)}>
-                                        View More
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+        <li className="ph-dir-row" style={{ "--i": Math.min(index, 8) }}>
+            <figure className="ph-dir-logo">
+                {ngo.logo ? (
+                    <img src={ngo.logo} alt={`${ngo.name} logo`} loading="lazy" decoding="async" width="160" height="160" />
+                ) : (
+                    <span aria-hidden="true" data-initials={initials} />
+                )}
+            </figure>
+            <div className="ph-dir-main">
+                <h2 className="ph-dir-name">
+                    <Link to={`/view-more/${encodeURIComponent(ngo.name)}`} state={{ ngo }}>{ngo.name}</Link>
+                </h2>
+                <p className="ph-dir-meta">
+                    {causeLabel(ngo.category)}
+                    {ngo.address ? <> · {ngo.address}</> : null}
+                </p>
+                {ngo.description ? <p className="ph-dir-desc">{ngo.description}</p> : null}
             </div>
-        </div>
+            <div className="ph-dir-ask">
+                {tickets === null ? null : tickets.length === 0 ? (
+                    <p className="ph-dir-none">No open tickets</p>
+                ) : (
+                    <>
+                        <p className="ph-dir-total">{total ? formatAmount(total) : `${tickets.length} open`}</p>
+                        <p className="ph-dir-asknote">
+                            asked across {tickets.length} ticket{tickets.length === 1 ? "" : "s"}
+                            {latest?.cause ? <>, latest: {latest.cause}</> : null}
+                        </p>
+                    </>
+                )}
+                <Link className="ph-link" to={`/view-more/${encodeURIComponent(ngo.name)}`} state={{ ngo }}>
+                    View NGO
+                </Link>
+            </div>
+        </li>
     );
 }

@@ -1,0 +1,49 @@
+# Render Blueprint: the API and the web app as two free web services.
+# In Render: New > Blueprint > pick this repo and branch, then fill in the values it asks for.
+services:
+  - type: web
+    name: philantrohub-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server-side/server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/v1/users/team-contact
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MONGODB_URL # e.g. mongodb+srv://user:password@cluster.mongodb.net/ (keep the final slash)
+        sync: false
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_EXPIRY
+        value: 1d
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_EXPIRY
+        value: 10d
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_CLOUD_APIKEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_APISECRET
+        sync: false
+
+  - type: web
+    name: philantrohub
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: remix-app
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: API_URL
+        fromService:
+          type: web
+          name: philantrohub-api
+          envVarKey: RENDER_EXTERNAL_URL

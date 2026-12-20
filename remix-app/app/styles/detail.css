@@ -1,0 +1,273 @@
+/* NGO detail page: same tokens as the landing page (.ph in landing.css). */
+
+.ph-ngo { min-height: 100svh; }
+
+/* head: name and description left, logo right */
+.ph-ngo-head {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: start;
+  padding: clamp(40px, 6vw, 96px) var(--m) clamp(80px, 9vw, 140px);
+}
+.ph-ngo-intro { grid-column: 1 / span 7; }
+.ph-ngo-crumb {
+  margin: 0 0 28px;
+  color: var(--muted);
+}
+.ph-ngo-crumb a {
+  color: var(--ink);
+  text-underline-offset: 4px;
+  transition: color var(--t-hover);
+}
+.ph-ngo-crumb a:hover { color: var(--accent); }
+.ph-ngo-name {
+  margin: 0 0 24px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-head);
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ph-ngo-name.is-long { font-size: clamp(3rem, 1.4rem + 5vw, 6.5rem); }
+.ph-ngo-meta {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: var(--step-body);
+}
+.ph-ngo-lead {
+  margin: 0 0 40px;
+  max-width: 44ch;
+  font-size: var(--step-lead);
+  line-height: 1.45;
+}
+.ph-ngo-offer-note {
+  margin: 16px 0 0;
+  max-width: 44ch;
+  font-size: var(--step-small);
+  line-height: 1.5;
+}
+.ph-ngo-logo {
+  grid-column: 9 / -1;
+  margin: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface);
+}
+.ph-ngo-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ph-ngo-logo span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--display);
+  font-size: clamp(5rem, 2rem + 8vw, 11rem);
+  color: var(--muted);
+}
+.ph-ngo-logo span::before { content: attr(data-initials); }
+
+/* tickets */
+.ph-ngo-tickets {
+  padding: clamp(64px, 8vw, 120px) var(--m);
+  background: var(--deep);
+}
+.ph-ngo-tickets-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px 48px;
+  margin-bottom: 48px;
+}
+.ph-ngo-h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-sub);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.ph-ngo-total {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--step-sub);
+  line-height: 1;
+  color: var(--accent);
+}
+.ph-ngo-total span {
+  font-family: var(--text);
+  font-size: var(--step-body);
+  color: var(--muted);
+}
+.ph-ngo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ph-ngo-ticket {
+  display: grid;
+  grid-template-columns: minmax(180px, 3fr) 6fr auto;
+  align-items: center;
+  gap: 24px 32px;
+  padding: 28px;
+  background: var(--surface);
+  transition: background-color var(--t-hover);
+}
+.ph-ngo-ticket:hover { background: var(--bg); }
+.ph-ngo-amount {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--step-sub);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ph-ngo-cause {
+  margin: 0 0 6px;
+  font-size: var(--step-lead);
+  font-weight: 500;
+  line-height: 1.3;
+}
+.ph-ngo-date {
+  margin: 0;
+  color: var(--muted);
+}
+.ph-ngo-empty {
+  margin: 0;
+  max-width: 48ch;
+  padding: 28px;
+  background: var(--surface);
+  font-size: var(--step-lead);
+}
+.ph-ngo-empty a { text-underline-offset: 4px; }
+
+/* contact */
+.ph-ngo-contact {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  padding: clamp(64px, 8vw, 120px) var(--m);
+  background: var(--paper);
+  color: var(--bg);
+}
+.ph-ngo-contact .ph-ngo-h2 {
+  grid-column: 1 / span 4;
+  font-size: var(--step-head);
+  line-height: 0.9;
+}
+.ph-ngo-facts {
+  grid-column: 6 / -1;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 24px;
+  align-self: end;
+}
+.ph-ngo-facts dt {
+  margin-bottom: 6px;
+  color: #3d6863;
+}
+.ph-ngo-facts dd {
+  margin: 0;
+  font-size: var(--step-lead);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ph-ngo-facts a {
+  text-underline-offset: 4px;
+  transition: opacity var(--t-hover);
+}
+.ph-ngo-facts a:hover { opacity: 0.7; }
+
+/* footer: the way on */
+.ph-ngo-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(56px, 7vw, 104px) var(--m);
+}
+.ph-ngo-next {
+  font-family: var(--display);
+  font-size: var(--step-sub);
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: color var(--t-hover), transform 400ms var(--ease-out);
+}
+.ph-ngo-next:hover { color: var(--accent); transform: translateX(8px); }
+
+.ph-ngo-missing {
+  min-height: 70svh;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 48px var(--m);
+}
+
+/* motion */
+@media (prefers-reduced-motion: no-preference) {
+  .ph-ngo-intro > *,
+  .ph-ngo-logo,
+  .ph-ngo-ticket {
+    animation: ph-rise 800ms var(--ease-out) both;
+  }
+  .ph-ngo-intro > *:nth-child(2) { animation-delay: 60ms; }
+  .ph-ngo-intro > *:nth-child(3) { animation-delay: 120ms; }
+  .ph-ngo-intro > *:nth-child(4) { animation-delay: 180ms; }
+  .ph-ngo-intro > *:nth-child(5) { animation-delay: 240ms; }
+  .ph-ngo-logo { animation-delay: 160ms; }
+  .ph-ngo-logo img { animation: ph-settle 1.6s var(--ease-out) both; }
+  .ph-ngo-ticket:nth-child(2) { animation-delay: 80ms; }
+  .ph-ngo-ticket:nth-child(3) { animation-delay: 160ms; }
+  .ph-ngo-ticket:nth-child(n + 4) { animation-delay: 240ms; }
+}
+
+/* tablet */
+@media (max-width: 900px) {
+  .ph-ngo-intro { grid-column: 1 / -1; }
+  .ph-ngo-logo { grid-column: 1 / span 6; grid-row: 1; margin-bottom: 40px; }
+  .ph-ngo-ticket { grid-template-columns: 1fr; gap: 12px; }
+  .ph-ngo-ticket .ph-btn { justify-self: start; margin-top: 8px; }
+  .ph-ngo-contact .ph-ngo-h2,
+  .ph-ngo-facts { grid-column: 1 / -1; }
+  .ph-ngo-facts { margin-top: 40px; }
+}
+
+/* phone */
+@media (max-width: 600px) {
+  .ph-ngo-logo { grid-column: 1 / span 8; }
+  .ph-ngo-head .ph-btn { width: 100%; }
+  .ph-ngo-ticket { padding: 20px; }
+  .ph-ngo-ticket .ph-btn { width: 100%; }
+  .ph-ngo-facts { grid-template-columns: 1fr; }
+}
+
+.ph-ngo-verified {
+  display: inline-block;
+  margin: 0 0 28px;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--step-small);
+  font-weight: 500;
+}
+.ph-ngo-verified a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ph-ngo-darpan {
+  display: block;
+  width: fit-content;
+  padding: 6px 0;
+  font-size: var(--step-small);
+}

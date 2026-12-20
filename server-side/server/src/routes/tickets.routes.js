@@ -12,6 +12,6 @@ router.route("/:id/getTickets").get(getTicketbyNgo);//here the id is NGO id
 
 router.route("/getTickets/:id").get(getTicketbyId); // here the id is ticket id
 
-router.route("/updateTicket/:id").patch(verifyJWT, updateTicket);
+router.route("/updateTicket/:id").patch(verifyJWT, authorizeRoles("NGO"), updateTicket);
 
 export default router;
