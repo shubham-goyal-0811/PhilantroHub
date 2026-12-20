@@ -1,45 +1,54 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link, useSearchParams } from "react-router";
+import type { Route } from "./+types/ngo";
+import { useMemo, type CSSProperties } from "react";
+import { data, Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import SiteNav from "~/components/SiteNav";
 import { CAUSES, causeLabel, formatAmount, amountValue } from "~/lib/causes";
 import { ngoIdOf, ownerOf, type Ngo, type Ticket } from "~/lib/types";
+import { serverApi } from "~/lib/api.server";
+import { ngoPath, pageMeta } from "~/lib/seo";
+import { useAutoRetry } from "~/lib/useAutoRetry";
 import ListNgoLink from "~/components/ListNgoLink";
 import "~/styles/landing.css";
 import "~/styles/directory.css";
 
 // The NGO directory: every listed NGO, filterable by cause and searchable, with
 // each NGO's open fundraising tickets summarised beside it.
-export function meta() {
-    return [{ title: "NGO directory · PhilantroHub" }];
+export async function loader() {
+    const [ngos, tickets] = await Promise.all([
+        serverApi<Ngo[]>("/ngo/getNgos").catch((err) => {
+            console.error("Directory unavailable:", err);
+            return null;
+        }),
+        serverApi<Ticket[]>("/ticket/getTickets").catch(() => null),
+    ]);
+    return data(
+        {
+            ngos,
+            tickets: tickets?.map((t): Ticket => ({ _id: t._id, ngo: ngoIdOf(t), amount: t.amount, cause: t.cause })) ?? null,
+        },
+        { status: ngos ? 200 : 503 }
+    );
 }
 
-export default function Part1() {
+export function shouldRevalidate({ currentUrl, nextUrl, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+    return currentUrl.search === nextUrl.search && defaultShouldRevalidate;
+}
+
+export function meta({ matches }: Route.MetaArgs) {
+    return pageMeta({
+        title: "NGO directory · PhilantroHub",
+        description: "Browse every NGO on PhilantroHub by cause, name or place. See who runs each one, where it works and what it is raising money for.",
+        path: "/ngo",
+        origin: matches[0].loaderData?.origin,
+    });
+}
+
+export default function Part1({ loaderData }: Route.ComponentProps) {
+    const { ngos, tickets } = loaderData;
+    const failed = useAutoRetry(ngos === null);
     const [params, setParams] = useSearchParams();
     const cause = params.get("cause") || "";
     const query = params.get("q") || "";
-
-    const [ngos, setNgos] = useState<Ngo[] | null>(null); // null = loading
-    const [failed, setFailed] = useState(false);
-    const [tickets, setTickets] = useState<Ticket[] | null>(null); // null = loading or unavailable
-
-    useEffect(() => {
-        let alive = true;
-        fetch("/api/v1/ngo/getNgos", { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-            .then((d) => alive && setNgos(Array.isArray(d?.data) ? d.data : []))
-            .catch(() => {
-                if (!alive) return;
-                setFailed(true);
-                setNgos([]);
-            });
-        fetch("/api/v1/ticket/getTickets", { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-            .then((d) => alive && setTickets(Array.isArray(d?.data) ? d.data : []))
-            .catch(() => {}); // the directory still works without ticket totals
-        return () => {
-            alive = false;
-        };
-    }, []);
 
     const ticketsByNgo = useMemo(() => {
         const map: Record<string, Ticket[]> = {};
@@ -77,9 +86,9 @@ export default function Part1() {
     const openTickets = tickets ? tickets.length : null;
 
     let body;
-    if (ngos === null) {
+    if (ngos === null && !failed) {
         body = <p className="ph-dir-state">Reading the directory…</p>;
-    } else if (failed) {
+    } else if (ngos === null) {
         body = (
             <div className="ph-dir-state">
                 <p>The directory can't be reached right now.</p>
@@ -199,13 +208,13 @@ function NgoRow({ ngo, tickets, index }: { ngo: Ngo; tickets: Ticket[] | null; i
             </figure>
             <div className="ph-dir-main">
                 <h2 className="ph-dir-name">
-                    <Link to={`/view-more/${encodeURIComponent(ngo.name)}`} state={{ ngo }}>{ngo.name}</Link>
+                    <Link to={ngoPath(ngo.name)}>{ngo.name}</Link>
                 </h2>
                 <p className="ph-dir-meta">
                     {causeLabel(ngo.category)}
                     {ngo.address ? <> · {ngo.address}</> : null}
                     {ownerOf(ngo)?.verification?.status === "verified" ? (
-                        <span className="ph-dir-verified"> · Verified on NGO Darpan</span>
+                        <span className="ph-dir-verified"> · Checked against NGO Darpan</span>
                     ) : null}
                 </p>
                 {ngo.description ? <p className="ph-dir-desc">{ngo.description}</p> : null}
@@ -222,7 +231,7 @@ function NgoRow({ ngo, tickets, index }: { ngo: Ngo; tickets: Ticket[] | null; i
                         </p>
                     </>
                 )}
-                <Link className="ph-link" to={`/view-more/${encodeURIComponent(ngo.name)}`} state={{ ngo }}>
+                <Link className="ph-link" to={ngoPath(ngo.name)}>
                     View NGO
                 </Link>
             </div>

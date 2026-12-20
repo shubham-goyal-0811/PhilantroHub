@@ -10,5 +10,7 @@ export default [
   route("users/listing/:id?", "routes/listing.tsx"),
   route("admin", "routes/admin.tsx"),
   route("api/*", "routes/api-proxy.ts"),
+  route("robots.txt", "routes/robots.ts"),
+  route("sitemap.xml", "routes/sitemap.ts"),
   route("health", "routes/health.tsx"),
 ] satisfies RouteConfig;

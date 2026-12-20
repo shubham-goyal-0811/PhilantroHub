@@ -11,6 +11,10 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import "./styles/landing.css";
 import { AuthProvider } from "./lib/auth";
+import { siteOrigin } from "./lib/api.server";
+
+export const loader = ({ request }: Route.LoaderArgs) => ({ origin: siteOrigin(request) });
+export const shouldRevalidate = () => false;
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },

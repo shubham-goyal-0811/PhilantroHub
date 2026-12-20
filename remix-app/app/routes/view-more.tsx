@@ -1,13 +1,17 @@
+import type { Route } from "./+types/view-more";
 import { useEffect, useState } from "react";
-import { useLocation, useParams, Link } from "react-router";
+import { data, Link } from "react-router";
 import SiteNav from "~/components/SiteNav";
 import { causeLabel, formatAmount, amountValue } from "~/lib/causes";
 import { founderOf, ownerOf, DARPAN_SEARCH_URL, type Ngo, type Ticket } from "~/lib/types";
+import { serverApi } from "~/lib/api.server";
+import { ngoPath, NOINDEX, pageMeta, summarise } from "~/lib/seo";
+import { useAutoRetry } from "~/lib/useAutoRetry";
 import "~/styles/landing.css";
 import "~/styles/detail.css";
 
 const fmtDate = (d?: string) =>
-    d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+    d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "";
 
 // Offers of help go to the PhilantroHub team first, who then connect the donor with the NGO.
 function offerMailto(teamEmail: string, ngo: Ngo, ticket?: Ticket) {
@@ -30,18 +34,68 @@ function offerMailto(teamEmail: string, ngo: Ngo, ticket?: Ticket) {
     return `mailto:${teamEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-export function meta({ params }: { params: { name?: string } }) {
-    return [{ title: `${params.name || "NGO"} · PhilantroHub` }];
+export async function loader({ params }: Route.LoaderArgs) {
+    const { name } = params;
+    try {
+        const matches = await serverApi<Ngo[]>(`/ngo/getNgos?keyword=${encodeURIComponent(name)}`);
+        const ngo = matches.find((n) => n.name === name) ?? null;
+        if (!ngo) return data({ ngo, tickets: [], failed: false }, { status: 404 });
+        const tickets = await serverApi<Ticket[]>(`/ticket/${ngo._id}/getTickets`);
+        return data({ ngo, tickets, failed: false });
+    } catch (err) {
+        console.error("NGO page unavailable:", err);
+        return data({ ngo: null, tickets: [], failed: true }, { status: 503 });
+    }
 }
 
-export default function ViewMore() {
-    const location = useLocation();
-    const { name } = useParams();
-    // Router state is lost on refresh or when the link is shared, so fall back to
-    // looking the NGO up by the name in the URL.
-    const [ngo, setNgo] = useState<Ngo | null>(location.state?.ngo || null);
-    const [missing, setMissing] = useState(false);
-    const [tickets, setTickets] = useState<Ticket[] | null>(null);
+export function meta({ params, loaderData, matches }: Route.MetaArgs) {
+    const ngo = loaderData?.ngo;
+    if (!ngo) return [{ title: `${loaderData?.failed ? params.name : "Not listed"} · PhilantroHub` }, NOINDEX];
+
+    const origin = matches[0].loaderData?.origin;
+    const path = ngoPath(ngo.name);
+    const owner = ownerOf(ngo);
+    const verified = owner?.verification?.status === "verified";
+    return [
+        ...pageMeta({
+            title: `${ngo.name} · PhilantroHub`,
+            description: summarise(ngo.description || `${ngo.name} on PhilantroHub: who runs it and what it is raising money for.`),
+            path,
+            image: ngo.logo || undefined,
+            origin,
+        }),
+        {
+            "script:ld+json": {
+                "@context": "https://schema.org",
+                "@graph": [
+                    {
+                        "@type": "NGO",
+                        name: ngo.name,
+                        description: ngo.description,
+                        address: ngo.address,
+                        logo: ngo.logo || undefined,
+                        mainEntityOfPage: `${origin}${path}`,
+                        identifier: verified && owner?.darpanId
+                            ? { "@type": "PropertyValue", propertyID: "NGO Darpan ID", value: owner.darpanId }
+                            : undefined,
+                    },
+                    {
+                        "@type": "BreadcrumbList",
+                        itemListElement: [
+                            { "@type": "ListItem", position: 1, name: "Directory", item: `${origin}/ngo` },
+                            { "@type": "ListItem", position: 2, name: ngo.name, item: `${origin}${path}` },
+                        ],
+                    },
+                ],
+            },
+        },
+    ];
+}
+
+export default function ViewMore({ loaderData, params }: Route.ComponentProps) {
+    const { name } = params;
+    const { ngo, tickets, failed } = loaderData;
+    const gaveUp = useAutoRetry(failed);
     // Null until loaded, or if no admin account exists yet; the offer buttons stay hidden.
     const [teamEmail, setTeamEmail] = useState<string | null>(null);
 
@@ -56,55 +110,27 @@ export default function ViewMore() {
         };
     }, []);
 
-    useEffect(() => {
-        if (ngo) return;
-        let alive = true;
-        fetch(`/api/v1/ngo/getNgos?keyword=${encodeURIComponent(name || "")}`, { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-            .then((d) => {
-                if (!alive) return;
-                const found = (d?.data || []).find((n: Ngo) => n.name === name);
-                found ? setNgo(found) : setMissing(true);
-            })
-            .catch(() => alive && setMissing(true));
-        return () => {
-            alive = false;
-        };
-    }, [ngo, name]);
-
-    useEffect(() => {
-        if (!ngo?._id) return;
-        let alive = true;
-        fetch(`/api/v1/ticket/${ngo._id}/getTickets`, { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-            .then((d) => alive && setTickets(Array.isArray(d?.data) ? d.data : []))
-            .catch(() => alive && setTickets([]));
-        return () => {
-            alive = false;
-        };
-    }, [ngo?._id]);
-
-    useEffect(() => {
-        if (ngo) document.title = `${ngo.name} · PhilantroHub`;
-    }, [ngo]);
-
     if (!ngo) {
         return (
             <div className="ph ph-ngo">
                 <SiteNav />
                 <main className="ph-ngo-missing">
-                    <h1 className="ph-ngo-name">{missing ? "Not listed" : "Loading"}</h1>
+                    <h1 className="ph-ngo-name">{!failed ? "Not listed" : gaveUp ? "Unavailable" : "Loading"}</h1>
                     <p className="ph-ngo-lead">
-                        {missing ? `No NGO called “${name}” is in the directory.` : "Reading the directory…"}
+                        {!failed
+                            ? `No NGO called “${name}” is in the directory.`
+                            : gaveUp
+                              ? "The directory can't be reached right now. Please try again in a few minutes."
+                              : "Reading the directory…"}
                     </p>
-                    {missing && <Link to="/ngo" className="ph-btn">Back to the directory</Link>}
+                    {(!failed || gaveUp) && <Link to="/ngo" className="ph-btn">Back to the directory</Link>}
                 </main>
             </div>
         );
     }
 
     const initials = String(ngo.name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-    const total = (tickets || []).reduce((s, t) => s + amountValue(t.amount), 0);
+    const total = tickets.reduce((s, t) => s + amountValue(t.amount), 0);
     const founder = founderOf(ngo);
     const owner = ownerOf(ngo);
     const verified = owner?.verification?.status === "verified";
@@ -130,7 +156,8 @@ export default function ViewMore() {
                         </p>
                         {verified && (
                             <p className="ph-ngo-verified">
-                                Verified by PhilantroHub against NGO Darpan{owner?.darpanId ? <> · ID {owner.darpanId}</> : null}
+                                Checked by PhilantroHub against NGO Darpan{owner?.darpanId ? <> · ID {owner.darpanId}</> : null}
+                                {" · "}<Link to="/#how-we-check">How we check NGOs</Link>
                             </p>
                         )}
                         {ngo.description ? <p className="ph-ngo-lead">{ngo.description}</p> : null}
@@ -155,16 +182,14 @@ export default function ViewMore() {
                 <section className="ph-ngo-tickets" aria-labelledby="ph-ngo-tickets-title">
                     <div className="ph-ngo-tickets-head">
                         <h2 id="ph-ngo-tickets-title" className="ph-ngo-h2">What they're raising for</h2>
-                        {tickets && tickets.length > 0 ? (
+                        {tickets.length > 0 ? (
                             <p className="ph-ngo-total">
                                 {total ? `${formatAmount(total)} asked` : `${tickets.length} open`}
                                 <span> across {tickets.length} ticket{tickets.length === 1 ? "" : "s"}</span>
                             </p>
                         ) : null}
                     </div>
-                    {tickets === null ? (
-                        <p className="ph-ngo-empty">Reading their tickets…</p>
-                    ) : tickets.length === 0 ? (
+                    {tickets.length === 0 ? (
                         <p className="ph-ngo-empty">
                             No open fundraising tickets right now.
                             {teamEmail ? <> <a href={offerMailto(teamEmail, ngo)}>Write to us</a> if you'd still like to help.</> : null}
@@ -176,7 +201,7 @@ export default function ViewMore() {
                                     <p className="ph-ngo-amount">{formatAmount(t.amount)}</p>
                                     <div>
                                         <h3 className="ph-ngo-cause">{t.cause}</h3>
-                                        <p className="ph-ngo-date">
+                                        <p className="ph-ngo-date" suppressHydrationWarning>
                                             Posted {fmtDate(t.createdAt)}
                                             {t.donor?.length ? ` · ${t.donor.length} backer${t.donor.length === 1 ? "" : "s"}` : ""}
                                         </p>

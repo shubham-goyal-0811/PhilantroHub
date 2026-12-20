@@ -1,3 +1,5 @@
+import type { Route } from "./+types/signup";
+import { pageMeta } from "~/lib/seo";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { DARPAN_ID, normaliseDarpan } from "~/lib/types";
@@ -6,8 +8,13 @@ import "~/styles/landing.css";
 import "~/styles/auth.css";
 import "~/styles/signup.css";
 
-export function meta() {
-    return [{ title: "Create an account · PhilantroHub" }];
+export function meta({ matches }: Route.MetaArgs) {
+    return pageMeta({
+        title: "Create an account · PhilantroHub",
+        description: "Join PhilantroHub free as a donor to support NGOs you believe in, or list your NGO and post what it is raising money for.",
+        path: "/login/signup",
+        origin: matches[0].loaderData?.origin,
+    });
 }
 
 type Role = "User" | "NGO";

@@ -8,9 +8,10 @@ import type { Ngo, Profile } from "~/lib/types";
 import "~/styles/landing.css";
 import "~/styles/auth.css";
 import "~/styles/profile.css";
+import { NOINDEX } from "~/lib/seo";
 
 export function meta() {
-    return [{ title: "Your profile · PhilantroHub" }];
+    return [{ title: "Your profile · PhilantroHub" }, NOINDEX];
 }
 
 type Mode = "view" | "edit" | "password";
@@ -159,7 +160,7 @@ function VerificationStatus({ profile }: { profile: Profile }) {
     return (
         <div className={`ph-me-verify is-${status}`} role="status">
             <p className="ph-me-verify-title">
-                {status === "pending" ? "Waiting for verification" : status === "verified" ? "Verified on NGO Darpan" : "Verification didn't go through"}
+                {status === "pending" ? "Waiting for verification" : status === "verified" ? "Checked against NGO Darpan" : "Verification didn't go through"}
             </p>
             <p>
                 {status === "pending" &&

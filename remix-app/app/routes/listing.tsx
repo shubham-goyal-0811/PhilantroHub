@@ -11,9 +11,10 @@ import "~/styles/auth.css";
 import "~/styles/signup.css";
 import "~/styles/profile.css";
 import "~/styles/listing.css";
+import { NOINDEX } from "~/lib/seo";
 
 export function meta() {
-    return [{ title: "Your listing · PhilantroHub" }];
+    return [{ title: "Your listing · PhilantroHub" }, NOINDEX];
 }
 
 const MAX_MB = 5;

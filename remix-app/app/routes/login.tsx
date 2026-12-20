@@ -1,3 +1,5 @@
+import type { Route } from "./+types/login";
+import { pageMeta } from "~/lib/seo";
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -15,8 +17,13 @@ function toCredentials(id: string) {
     return { username: v.toLowerCase(), email: '', mobileNo: '' };
 }
 
-export function meta() {
-    return [{ title: "Log in · PhilantroHub" }];
+export function meta({ matches }: Route.MetaArgs) {
+    return pageMeta({
+        title: "Log in · PhilantroHub",
+        description: "Log in to PhilantroHub to follow the NGOs you back, or to manage your NGO's listing and fundraising tickets.",
+        path: "/login",
+        origin: matches[0].loaderData?.origin,
+    });
 }
 
 export default function Login() {

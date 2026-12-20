@@ -1,5 +1,9 @@
 import type { Route } from "./+types/health";
 import { connectDb } from "~/lib/db.server";
+import { NOINDEX } from "~/lib/seo";
+
+export const meta = () => [{ title: "Health · PhilantroHub" }, NOINDEX];
+
 export async function loader() {
   try {
     await connectDb();

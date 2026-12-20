@@ -261,6 +261,10 @@
   font-size: var(--step-small);
   font-weight: 500;
 }
+.ph-ngo-verified a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .ph-ngo-darpan {
   display: block;
   margin-top: 4px;

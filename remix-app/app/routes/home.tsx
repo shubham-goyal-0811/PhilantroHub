@@ -1,9 +1,13 @@
+import type { Route } from "./+types/home";
 import { useEffect, useMemo, useState } from "react";
 import Lenis from "lenis";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useAuth } from "~/lib/auth";
 import { CAUSES } from "~/lib/causes";
-import type { Ngo } from "~/lib/types";
+import { DARPAN_SEARCH_URL, type Ngo } from "~/lib/types";
+import { serverApi } from "~/lib/api.server";
+import { ngoPath, pageMeta } from "~/lib/seo";
+import { useAutoRetry } from "~/lib/useAutoRetry";
 import ListNgoLink from "~/components/ListNgoLink";
 import "~/styles/landing.css";
 
@@ -18,7 +22,7 @@ const IMG = {
 const FIELDS = [
     {
         phrase: ["Checked", "before listed"],
-        text: "Every NGO uploads proof of identity when it registers, and an admin can take down any listing that does not hold up.",
+        text: "Every NGO gives its NGO Darpan ID, an ID proof and its registration certificate. We check them before its listing goes public.",
     },
     {
         phrase: ["Every ask", "has a number"],
@@ -41,7 +45,7 @@ const STEPS = [
         verb: "Check",
         img: IMG.meeting,
         alt: "A women's self-help group meeting in a village in Cuddalore, Tamil Nadu",
-        text: "Read its open fundraising tickets: what the money is for and how much is still needed.",
+        text: "Read its open fundraising tickets: what the money is for and how much the NGO is asking for.",
     },
     {
         verb: "Give",
@@ -138,8 +142,8 @@ function Hero() {
             </h1>
             <div className="ph-hero-foot">
                 <p className="ph-lead">
-                    A directory of verified NGOs across fourteen causes. Find one you believe in,
-                    read what it is raising money for, and give.
+                    A directory of verified NGOs in India, each checked against NGO Darpan before it is
+                    listed. Find one you believe in, read what it is raising money for, and give.
                 </p>
                 <div className="ph-hero-actions">
                     <Link to="/ngo" className="ph-btn">Browse NGOs</Link>
@@ -166,26 +170,9 @@ function Fields() {
     );
 }
 
-function Causes() {
-    const navigate = useNavigate();
-    const [ngos, setNgos] = useState<Ngo[] | null>(null); // null = loading, [] = none
-    const [failed, setFailed] = useState(false);
+function Causes({ ngos }: { ngos: Ngo[] | null }) {
+    const failed = useAutoRetry(ngos === null);
     const [active, setActive] = useState(CAUSES[0][0]);
-
-    useEffect(() => {
-        let alive = true;
-        fetch("/api/v1/ngo/getNgos", { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-            .then((d) => alive && setNgos(Array.isArray(d?.data) ? d.data : []))
-            .catch(() => {
-                if (!alive) return;
-                setFailed(true);
-                setNgos([]);
-            });
-        return () => {
-            alive = false;
-        };
-    }, []);
 
     const counts = useMemo(() => {
         const c: Record<string, number> = {};
@@ -197,7 +184,7 @@ function Causes() {
     const list = (ngos || []).filter((n) => n.category === active);
 
     let result;
-    if (ngos === null) {
+    if (ngos === null && !failed) {
         result = <p className="ph-result-note">Reading the directory…</p>;
     } else if (failed) {
         result = (
@@ -217,10 +204,10 @@ function Causes() {
             <ul className="ph-result-list">
                 {list.slice(0, 5).map((n) => (
                     <li key={n._id}>
-                        <button type="button" onClick={() => navigate(`/view-more/${encodeURIComponent(n.name)}`, { state: { ngo: n } })}>
+                        <Link to={ngoPath(n.name)}>
                             <span className="ph-result-name">{n.name}</span>
                             <span className="ph-result-where">{n.address}</span>
-                        </button>
+                        </Link>
                     </li>
                 ))}
                 {list.length > 5 && (
@@ -273,10 +260,29 @@ function Steps() {
                         <p className="ph-step-text">{s.text}</p>
                     </div>
                     <figure className="ph-step-fig">
-                        <img className="ph-step-img" src={s.img} alt={s.alt} width="1600" height="1200" decoding="async" />
+                        <img className="ph-step-img" src={s.img} alt={s.alt} width="1600" height="1200" loading="lazy" decoding="async" />
                     </figure>
                 </article>
             ))}
+        </section>
+    );
+}
+
+function HowWeCheck() {
+    return (
+        <section id="how-we-check" className="ph-check" aria-labelledby="ph-check-title">
+            <h2 id="ph-check-title" className="ph-h2">How we check NGOs</h2>
+            <div className="ph-check-copy" data-reveal>
+                <p>
+                    <a href={DARPAN_SEARCH_URL} target="_blank" rel="noreferrer">NGO Darpan</a> is the Government
+                    of India's portal where NGOs register and get a unique ID.
+                </p>
+                <p>
+                    Before a listing goes public, our team looks up that ID and reviews the NGO's ID proof and
+                    registration certificate. You can look up the ID yourself from the NGO's page.
+                </p>
+                <p>Our check confirms who the NGO is; it doesn't guarantee how donations are used.</p>
+            </div>
         </section>
     );
 }
@@ -294,7 +300,7 @@ function Choice() {
                     <span className="ph-or">or</span>
                     <ListNgoLink className="ph-btn ph-btn-alt" />
                 </div>
-                <p className="ph-choice-note">Both start with a free account and take a couple of minutes.</p>
+                <p className="ph-choice-note">You don't need an account to offer help. Listing your NGO is free.</p>
             </div>
         </section>
     );
@@ -332,14 +338,36 @@ function Footer() {
     );
 }
 
-export function meta() {
+export async function loader() {
+    const ngos = await serverApi<Ngo[]>("/ngo/getNgos", 2500).catch((err) => {
+        console.error("Homepage NGOs unavailable:", err);
+        return null;
+    });
+    return { ngos };
+}
+
+export function meta({ matches }: Route.MetaArgs) {
+    const origin = matches[0].loaderData?.origin;
     return [
-        { title: "PhilantroHub · Verified NGOs across fourteen causes" },
-        { name: "description", content: "A directory of verified NGOs across fourteen causes. Find one you believe in, read what it is raising money for, and give." },
+        ...pageMeta({
+            title: "PhilantroHub · Verified NGOs in India, by cause",
+            description: "Find verified NGOs in India across fourteen causes, each checked against NGO Darpan before listing. See what they are raising money for and offer to help.",
+            path: "/",
+            origin,
+        }),
+        {
+            "script:ld+json": {
+                "@context": "https://schema.org",
+                "@graph": [
+                    { "@type": "Organization", "@id": `${origin}/#organization`, name: "PhilantroHub", url: `${origin}/` },
+                    { "@type": "WebSite", name: "PhilantroHub", url: `${origin}/`, publisher: { "@id": `${origin}/#organization` } },
+                ],
+            },
+        },
     ];
 }
 
-export default function Frontpage() {
+export default function Frontpage({ loaderData }: Route.ComponentProps) {
     useReveal();
     useSmoothScroll();
     return (
@@ -348,8 +376,9 @@ export default function Frontpage() {
             <main>
                 <Hero />
                 <Fields />
-                <Causes />
+                <Causes ngos={loaderData.ngos} />
                 <Steps />
+                <HowWeCheck />
                 <Choice />
             </main>
             <Footer />

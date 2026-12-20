@@ -37,6 +37,8 @@ API_URL=https://your-api-address npm start
 
 - `API_URL`: where `/api` requests are forwarded (`app/routes/api-proxy.ts`), so the browser only sees
   one origin and the login cookies work. The site must be served over HTTPS.
+- `SITE_URL`: the site's public address, for canonical links, sharing tags and the sitemap. On Render it
+  defaults to the `onrender.com` address, so set it only for a custom domain.
 - `MONGODB_URL`: only needed by `/health`.
 - Create the first admin before launch (`npm run create-admin` in the server folder). Donors' offers of
   help are emailed to that account's address, which is visible on the site, so use a real inbox.

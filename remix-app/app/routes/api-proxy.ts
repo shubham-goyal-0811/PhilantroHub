@@ -1,9 +1,8 @@
 import type { Route } from "./+types/api-proxy";
+import { API_URL } from "~/lib/api.server";
 
 // In production, forwards /api/* to the Express API so the browser only ever talks to
 // one origin and the login cookies work. In development Vite's proxy handles it first.
-const API_URL = (process.env.API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
-
 async function forward(request: Request) {
   const { pathname, search } = new URL(request.url);
   const headers = new Headers(request.headers);
